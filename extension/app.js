@@ -444,6 +444,7 @@ async function init() {
       $('licenseMsg').textContent = 'Checkout launching soon — abhi Free plan chal raha hai.';
       return;
     }
+    $('licenseMsg').textContent = 'Payment verification chal raha hai — checkout jald live hoga. Agar page par "link isn\'t available" dikhe to kuch din baad try karein.';
     window.open(DD.DODO.checkoutPro, '_blank');
   };
   $('activate').onclick = async () => {

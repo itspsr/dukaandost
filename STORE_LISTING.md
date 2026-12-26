@@ -51,5 +51,5 @@ Meta.
   name to match seller's own order book; inserts template text on click.
 - Host permission live.dodopayments.com: Pro license activation/validation only.
 - Data collected: none by developer. Only license key sent to Dodo if Pro.
-- Remote code: No. In-app purchases: Yes (optional Pro ₹999/year).
+- Remote code: No. In-app purchases: Yes (optional Pro ₹999/year via Dodo Payments checkout; checkout pending Dodo payment verification as of 26 Dec 2026, license key activation in extension).
 - Mature content: No. Distribution: Public, all regions.

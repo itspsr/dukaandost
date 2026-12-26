@@ -1,6 +1,6 @@
 'use strict';
 /* DukaanDost shared logic — pure functions + storage helpers. No network except
-   optional Dodo license check (config empty => checkout launching soon).
+   optional Dodo license check (Pro checkout pending payment verification).
    v0.2.0: bill/invoice PDF, UPI QR+paylink, product catalog+stock,
    udhaar khata (partial payments ledger), backup/restore. All local. */
 const DD = (() => {
@@ -10,8 +10,9 @@ const DD = (() => {
   const STATUSES = ['New', 'Pending', 'Partial', 'Paid', 'Delivered', 'Cancelled'];
   const PAYMENTS = ['COD', 'UPI', 'Paid'];
   const GST_RATES = [0, 5, 12, 18, 28];
-  // Dodo config intentionally EMPTY: no product created yet. Never invent links.
-  const DODO = { apiBase: 'https://live.dodopayments.com', businessId: '', checkoutPro: '' };
+  // Dodo DukaanDost Pro ₹999/year (product pdt_0NuwBRsyLn53tMveLrZmo, license key, 2 activations).
+  // Checkout activates once Dodo payment/website verification completes (in review 2026-12-26).
+  const DODO = { apiBase: 'https://live.dodopayments.com', businessId: 'bus_0NuuxeDCGWsfmECke8VFd', checkoutPro: 'https://checkout.dodopayments.com/buy/pdt_0NuwBRsyLn53tMveLrZmo?quantity=1' };
 
   const DEFAULT_TEMPLATES = [
     { id: 't-price', title: 'Price list bhejo', text: 'Namaste {name} ji 🙏\n{shop} ki price list bhej raha hoon. Jo item chahiye, bata dijiye — order confirm kar dunga.' },

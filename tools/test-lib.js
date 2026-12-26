@@ -44,8 +44,8 @@ assert.strictEqual(DD.canAddOrder(many, true, '2026-12-26'), true, 'pro unlimite
 assert.strictEqual(DD.canAddOrder(many.slice(0, 19), false, '2026-12-26'), true);
 assert.strictEqual(DD.isProLicense(null), false);
 assert.strictEqual(DD.isProLicense({ key: 'k', instanceId: 'i' }), true);
-assert.strictEqual(DD.DODO.businessId, '');
-assert.strictEqual(DD.DODO.checkoutPro, '');
+assert.strictEqual(DD.DODO.businessId, 'bus_0NuuxeDCGWsfmECke8VFd');
+assert.strictEqual(DD.DODO.checkoutPro, 'https://checkout.dodopayments.com/buy/pdt_0NuwBRsyLn53tMveLrZmo?quantity=1');
 
 console.log('ALL UNIT TESTS PASS');
 

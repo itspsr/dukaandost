@@ -89,7 +89,7 @@ Everything runs **100% locally** in your browser. No server, no account, no anal
 | Payment & delivery reminders | — | ✅ |
 | CSV / print export | — | ✅ |
 
-Pro license is verified via Dodo Payments (checkout launching soon — the extension currently shows "Checkout launching soon" and no payment links are bundled yet).
+Pro license is verified via Dodo Payments: [DukaanDost Pro checkout — ₹999/year](https://checkout.dodopayments.com/buy/pdt_0NuwBRsyLn53tMveLrZmo?quantity=1). Honest status: checkout activates once Dodo payment/website verification completes (in review as of 26 Dec 2026); until then the link may show "This link isn't available" and no payment is collected.
 
 ## 🚀 Install (developer mode)
 
