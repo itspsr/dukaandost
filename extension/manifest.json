@@ -25,7 +25,7 @@
     }
   ],
   "description": "WhatsApp Web order book for small sellers: bill PDF, UPI QR, catalog, udhaar khata, hisaab. No bulk, no auto-send. 100% local.",
-  "homepage_url": "https://github.com/itspsr",
+  "homepage_url": "https://github.com/itspsr/dukaandost",
   "host_permissions": [
     "https://live.dodopayments.com/*"
   ],
@@ -36,7 +36,7 @@
     "48": "icons/icon48.png"
   },
   "manifest_version": 3,
-  "name": "DukaanDost \u2014 WhatsApp Order Book & Hisaab",
+  "name": "DukaanDost — WhatsApp Order Book & Hisaab",
   "permissions": [
     "storage",
     "alarms",
