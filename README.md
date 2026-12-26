@@ -18,6 +18,8 @@
 
 *WhatsApp order management • GST invoice generator • UPI QR billing • udhaar khata • product catalog & stock • payment reminders • daily hisaab*
 
+🌐 **Website:** [itspsr.github.io/dukaandost](https://itspsr.github.io/dukaandost/) · [Privacy](https://itspsr.github.io/dukaandost/privacy.html) · [Terms](https://itspsr.github.io/dukaandost/terms.html) · [Refund](https://itspsr.github.io/dukaandost/refund.html)
+
 </div>
 
 ---

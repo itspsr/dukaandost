@@ -25,7 +25,7 @@
     }
   ],
   "description": "WhatsApp Web order book for small sellers: bill PDF, UPI QR, catalog, udhaar khata, hisaab. No bulk, no auto-send. 100% local.",
-  "homepage_url": "https://github.com/itspsr/dukaandost",
+  "homepage_url": "https://itspsr.github.io/dukaandost/",
   "host_permissions": [
     "https://live.dodopayments.com/*"
   ],
