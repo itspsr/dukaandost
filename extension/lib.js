@@ -1,0 +1,434 @@
+'use strict';
+/* DukaanDost shared logic — pure functions + storage helpers. No network except
+   optional Dodo license check (config empty => checkout launching soon).
+   v0.2.0: bill/invoice PDF, UPI QR+paylink, product catalog+stock,
+   udhaar khata (partial payments ledger), backup/restore. All local. */
+const DD = (() => {
+  const FREE_ORDERS_PER_MONTH = 20;
+  const FREE_TEMPLATES = 5;
+  const FREE_PRODUCTS = 10;
+  const STATUSES = ['New', 'Pending', 'Partial', 'Paid', 'Delivered', 'Cancelled'];
+  const PAYMENTS = ['COD', 'UPI', 'Paid'];
+  const GST_RATES = [0, 5, 12, 18, 28];
+  // Dodo config intentionally EMPTY: no product created yet. Never invent links.
+  const DODO = { apiBase: 'https://live.dodopayments.com', businessId: '', checkoutPro: '' };
+
+  const DEFAULT_TEMPLATES = [
+    { id: 't-price', title: 'Price list bhejo', text: 'Namaste {name} ji 🙏\n{shop} ki price list bhej raha hoon. Jo item chahiye, bata dijiye — order confirm kar dunga.' },
+    { id: 't-upi', title: 'UPI payment request', text: 'Namaste {name} ji, aapke order ({item}) ka ₹{amount} baki hai.\nUPI se pay karein: {paylink}\nUPI ID: {upi}\nPayment ke baad screenshot bhej dijiyega 🙏' },
+    { id: 't-delivery', title: 'Delivery time', text: '{name} ji, aapka order ({item}) taiyaar hai. Delivery {delivery} tak ho jayegi. Koi change ho to bata dijiye.' },
+    { id: 't-confirmed', title: 'Order confirmed', text: 'Dhanyavaad {name} ji ✅\nAapka order confirm ho gaya hai: {item} — ₹{amount} ({payment}).\n— {shop}' },
+    { id: 't-reminder', title: 'Payment reminder', text: 'Namaste {name} ji 🙏\nEk chhota sa reminder — {item} ka ₹{amount} payment pending hai. Samay mile to UPI kar dijiyega: {paylink}\nDhanyavaad!' },
+  ];
+  const DEFAULT_SETTINGS = {
+    shopName: 'Meri Dukaan', ownerName: '', upi: '', reminderDays: 2,
+    gstin: '', gstRate: 0, lowStockThreshold: 5, lastBackupAt: '', billNext: 1,
+  };
+
+  const num = (v) => Number(v) || 0;
+  const round2 = (v) => Math.round(num(v) * 100) / 100;
+
+  function formatINR(n) {
+    const v = Math.round(num(n));
+    return '₹' + v.toLocaleString('en-IN');
+  }
+  function todayISO(d = new Date()) {
+    const p = (x) => String(x).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+  function monthKey(iso) { return String(iso || '').slice(0, 7); }
+  function daysBetween(fromISO, toISO) {
+    const a = Date.parse(fromISO + 'T00:00:00'), b = Date.parse(toISO + 'T00:00:00');
+    if (isNaN(a) || isNaN(b)) return 0;
+    return Math.round((b - a) / 86400000);
+  }
+
+  /* ---- orders: qty/rate migration + khata (payments ledger) ---- */
+  function normalizeOrder(o) {
+    const out = { ...o };
+    out.qty = num(out.qty) > 0 ? num(out.qty) : 1;
+    out.rate = num(out.rate) > 0 ? num(out.rate) : num(out.amount) / out.qty;
+    out.amount = num(out.amount) > 0 ? num(out.amount) : round2(out.qty * out.rate);
+    return out;
+  }
+  function orderPayments(payments, orderId) {
+    return (payments || []).filter((p) => p.orderId === orderId);
+  }
+  /* Paid so far: ledger sum if any entries exist; legacy orders marked Paid
+     (no ledger) count as fully paid. */
+  function paidAmount(order, payments) {
+    const entries = orderPayments(payments, order.id);
+    if (entries.length) return round2(entries.reduce((s, p) => s + num(p.amount), 0));
+    if (order.status === 'Paid' || order.payment === 'Paid') return num(order.amount);
+    return 0;
+  }
+  function balanceOf(order, payments) {
+    if (!order || order.status === 'Cancelled') return 0;
+    return Math.max(0, round2(num(order.amount) - paidAmount(order, payments)));
+  }
+  /* Auto payment status from ledger. New/Delivered (fulfilment) are kept
+     while nothing is paid; Partial/Paid take over once money moves. */
+  function deriveStatus(order, payments) {
+    if (order.status === 'Cancelled') return 'Cancelled';
+    const bal = balanceOf(order, payments);
+    const paid = paidAmount(order, payments);
+    if (bal <= 0 && num(order.amount) > 0) return 'Paid';
+    if (paid > 0) return 'Partial';
+    if (order.status === 'Paid' || order.status === 'Partial') return 'Pending';
+    return order.status || 'Pending';
+  }
+  function withBalance(order, payments) {
+    const o = normalizeOrder(order);
+    o.paidAmount = paidAmount(o, payments);
+    o.balance = balanceOf(o, payments);
+    o.status = deriveStatus(o, payments);
+    return o;
+  }
+  function isPending(o, payments) {
+    if (!o || o.status === 'Cancelled') return false;
+    if (payments) return balanceOf(o, payments) > 0;
+    return o.status !== 'Paid' && o.payment !== 'Paid';
+  }
+  function pendingOrders(orders, today = todayISO(), payments = []) {
+    return (orders || []).map((o) => withBalance(o, payments))
+      .filter((o) => o.balance > 0)
+      .map((o) => ({ ...o, daysPending: Math.max(0, daysBetween((o.createdAt || '').slice(0, 10), today)) }))
+      .sort((a, b) => b.daysPending - a.daysPending);
+  }
+  function totals(orders, today = todayISO(), payments = []) {
+    const list = (orders || []).map((o) => withBalance(o, payments))
+      .filter((o) => o.status !== 'Cancelled');
+    const sum = (arr, f = (o) => num(o.amount)) => arr.reduce((s, o) => s + f(o), 0);
+    const pend = list.filter((o) => o.balance > 0);
+    return {
+      todaySale: sum(list.filter((o) => (o.createdAt || '').slice(0, 10) === today)),
+      monthSale: sum(list.filter((o) => monthKey(o.createdAt) === monthKey(today))),
+      pendingTotal: round2(sum(pend, (o) => o.balance)),
+      pendingCount: pend.length,
+      deliveriesToday: list.filter((o) => o.deliveryDate === today && o.status !== 'Delivered').length,
+    };
+  }
+  function countThisMonth(orders, today = todayISO()) {
+    return (orders || []).filter((o) => monthKey(o.createdAt) === monthKey(today)).length;
+  }
+  function canAddOrder(orders, pro, today = todayISO()) {
+    return pro || countThisMonth(orders, today) < FREE_ORDERS_PER_MONTH;
+  }
+  function customers(orders, payments = []) {
+    const map = new Map();
+    for (const raw of orders || []) {
+      if (raw.status === 'Cancelled') continue;
+      const o = withBalance(raw, payments);
+      const key = (o.customer || '').trim().toLowerCase();
+      if (!key) continue;
+      const c = map.get(key) || { name: o.customer.trim(), orders: 0, total: 0, pending: 0, paid: 0, lastAt: '' };
+      c.orders++; c.total += num(o.amount); c.pending = round2(c.pending + o.balance);
+      c.paid = round2(c.paid + o.paidAmount);
+      if ((o.createdAt || '') > c.lastAt) c.lastAt = o.createdAt;
+      map.set(key, c);
+    }
+    return [...map.values()].sort((a, b) => b.total - a.total);
+  }
+  /* Khata for one customer: orders with balance + full payment history. */
+  function khataFor(orders, payments, customerName) {
+    const key = (customerName || '').trim().toLowerCase();
+    const mine = (orders || []).filter((o) =>
+      (o.customer || '').trim().toLowerCase() === key && o.status !== 'Cancelled')
+      .map((o) => withBalance(o, payments));
+    const ids = new Set(mine.map((o) => o.id));
+    const history = (payments || []).filter((p) => ids.has(p.orderId))
+      .slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    return {
+      name: customerName, orders: mine, history,
+      totalUdhaar: round2(mine.reduce((s, o) => s + o.balance, 0)),
+      totalPaid: round2(mine.reduce((s, o) => s + o.paidAmount, 0)),
+      totalBought: round2(mine.reduce((s, o) => s + num(o.amount), 0)),
+    };
+  }
+
+  /* ---- catalog / stock ---- */
+  function canAddProduct(products, pro) {
+    return pro || (products || []).length < FREE_PRODUCTS;
+  }
+  function decrementStock(products, productId, qty) {
+    return (products || []).map((p) => {
+      if (p.id !== productId || p.stock === null || p.stock === undefined || p.stock === '') return p;
+      return { ...p, stock: Math.max(0, num(p.stock) - num(qty || 1)) };
+    });
+  }
+  function lowStock(products, threshold = 5) {
+    return (products || []).filter((p) =>
+      p.stock !== null && p.stock !== undefined && p.stock !== '' && num(p.stock) <= num(threshold));
+  }
+
+  /* ---- UPI ---- */
+  function isValidUpi(upi) {
+    return /^[\w.\-]{2,}@[a-zA-Z][\w.\-]{1,}$/.test(String(upi || '').trim());
+  }
+  function buildUpiLink({ upi, shopName, amount, note } = {}) {
+    if (!isValidUpi(upi)) return '';
+    const enc = (s) => encodeURIComponent(s).replace(/%40/g, '@');
+    const parts = ['pa=' + enc(String(upi).trim())];
+    if (shopName) parts.push('pn=' + enc(String(shopName).slice(0, 50)));
+    if (num(amount) > 0) parts.push('am=' + num(amount).toFixed(2));
+    parts.push('cu=INR');
+    if (note) parts.push('tn=' + enc(String(note).slice(0, 80)));
+    return 'upi://pay?' + parts.join('&');
+  }
+
+  /* ---- GST (amount is GST-inclusive total) ---- */
+  function gstSplit(total, rate) {
+    const r = GST_RATES.includes(num(rate)) ? num(rate) : 0;
+    const t = round2(total);
+    if (!r) return { rate: 0, taxable: t, gst: 0, cgst: 0, sgst: 0, total: t };
+    const taxable = round2(t / (1 + r / 100));
+    const gst = round2(t - taxable);
+    const cgst = round2(gst / 2);
+    return { rate: r, taxable, gst, cgst, sgst: round2(gst - cgst), total: t };
+  }
+
+  /* ---- amount in words (Indian system) ---- */
+  function amountInWords(n) {
+    const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+      'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen',
+      'Eighteen', 'Nineteen'];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    const two = (x) => x < 20 ? ones[x] : tens[Math.floor(x / 10)] + (x % 10 ? ' ' + ones[x % 10] : '');
+    const three = (x) => (Math.floor(x / 100) ? ones[Math.floor(x / 100)] + ' Hundred' + (x % 100 ? ' ' : '') : '') +
+      (x % 100 ? two(x % 100) : '');
+    let v = Math.round(num(n));
+    if (v === 0) return 'Zero Rupees Only';
+    const parts = [];
+    const crore = Math.floor(v / 10000000); v %= 10000000;
+    const lakh = Math.floor(v / 100000); v %= 100000;
+    const thousand = Math.floor(v / 1000); v %= 1000;
+    if (crore) parts.push(three(crore) + ' Crore');
+    if (lakh) parts.push(two(lakh) + ' Lakh');
+    if (thousand) parts.push(two(thousand) + ' Thousand');
+    if (v) parts.push(three(v));
+    return parts.join(' ') + ' Rupees Only';
+  }
+
+  /* ---- invoice PDF (own minimal writer, Helvetica, vector QR) ---- */
+  function pdfEscape(s) {
+    return String(s ?? '').replace(/[^\x20-\x7E]/g, '?')
+      .replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
+  }
+  /* qrModules: optional 2D boolean array (from qrcode lib) drawn as rects. */
+  function buildInvoicePdf(inv) {
+    const W = 595.28, H = 841.89, M = 42;
+    const lines = []; // {x,y,size,bold,text,align}
+    const rects = []; // {x,y,w,h,fill}
+    const add = (text, x, y, size = 11, bold = false, align = 'left') =>
+      lines.push({ text: String(text ?? ''), x, y, size, bold, align });
+    const rule = (y) => rects.push({ x: M, y, w: W - M * 2, h: 0.7, fill: '0.07 0.37 0.33' });
+
+    let y = H - 52;
+    add(inv.shopName || 'Meri Dukaan', M, y, 20, true);
+    add('BILL / INVOICE', W - M, y, 13, true, 'right');
+    y -= 16;
+    if (inv.ownerName) { add(inv.ownerName, M, y, 10); }
+    add(`Bill No: ${inv.billNo}`, W - M, y, 10, false, 'right');
+    y -= 14;
+    if (inv.gstin) { add(`GSTIN: ${inv.gstin}`, M, y, 10); }
+    add(`Date: ${inv.date}`, W - M, y, 10, false, 'right');
+    y -= 10; rule(y); y -= 22;
+    add(`Customer: ${inv.customer || '-'}`, M, y, 12, true); y -= 24;
+
+    // table header
+    const colItem = M, colQty = W - M - 210, colRate = W - M - 140, colAmt = W - M;
+    add('Item', colItem, y, 10, true);
+    add('Qty', colQty, y, 10, true, 'right');
+    add('Rate (Rs.)', colRate, y, 10, true, 'right');
+    add('Amount (Rs.)', colAmt, y, 10, true, 'right');
+    y -= 6; rule(y); y -= 16;
+    for (const it of inv.items || []) {
+      add(it.name, colItem, y, 11);
+      add(String(it.qty), colQty, y, 11, false, 'right');
+      add(num(it.rate).toFixed(2), colRate, y, 11, false, 'right');
+      add((num(it.qty) * num(it.rate)).toFixed(2), colAmt, y, 11, false, 'right');
+      y -= 16;
+    }
+    y -= 2; rule(y); y -= 18;
+    const g = gstSplit(inv.total, inv.gstRate);
+    if (g.rate) {
+      add(`Taxable amount`, colRate, y, 10, false, 'right');
+      add(g.taxable.toFixed(2), colAmt, y, 10, false, 'right'); y -= 14;
+      add(`CGST @ ${g.rate / 2}%`, colRate, y, 10, false, 'right');
+      add(g.cgst.toFixed(2), colAmt, y, 10, false, 'right'); y -= 14;
+      add(`SGST @ ${g.rate / 2}%`, colRate, y, 10, false, 'right');
+      add(g.sgst.toFixed(2), colAmt, y, 10, false, 'right'); y -= 16;
+    }
+    add('TOTAL', colRate, y, 12, true, 'right');
+    add(`Rs. ${num(inv.total).toFixed(2)}`, colAmt, y, 12, true, 'right'); y -= 16;
+    if (num(inv.paid) > 0) {
+      add('Paid', colRate, y, 10, false, 'right');
+      add(num(inv.paid).toFixed(2), colAmt, y, 10, false, 'right'); y -= 14;
+      add('Balance (udhaar)', colRate, y, 11, true, 'right');
+      add(`Rs. ${num(inv.balance).toFixed(2)}`, colAmt, y, 11, true, 'right'); y -= 16;
+    }
+    y -= 8;
+    add(`Amount in words: ${amountInWords(inv.total)}`, M, y, 10); y -= 26;
+
+    if (inv.qrModules && inv.qrModules.length) {
+      const n = inv.qrModules.length;
+      const size = 120, cell = size / n;
+      const qx = M, qy = y - size;
+      rects.push({ x: qx - 6, y: qy - 6, w: size + 12, h: size + 12, fill: '1 1 1' });
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+        if (inv.qrModules[r][c]) {
+          rects.push({ x: qx + c * cell, y: qy + (n - 1 - r) * cell, w: cell + 0.4, h: cell + 0.4, fill: '0 0 0' });
+        }
+      }
+      add('Scan karke UPI se pay karein', qx + size + 18, y - 24, 11, true);
+      if (inv.upi) add(`UPI ID: ${inv.upi}`, qx + size + 18, y - 42, 10);
+      add(`Amount: Rs. ${num(inv.balance > 0 ? inv.balance : inv.total).toFixed(2)}`, qx + size + 18, y - 58, 10);
+      y = qy - 26;
+    } else if (inv.upi) {
+      add(`UPI se pay karein: ${inv.upi}`, M, y, 11, true); y -= 20;
+    }
+    y -= 6; rule(y); y -= 16;
+    add('Dhanyavaad! Dobara aaiyega.', M, y, 10);
+    add(`— ${inv.shopName || ''}`, W - M, y, 10, false, 'right');
+
+    // serialize
+    const enc = new TextEncoder();
+    const chunks = []; const offsets = []; let pos = 0;
+    const push = (d) => { const b = typeof d === 'string' ? enc.encode(d) : d; chunks.push(b); pos += b.length; };
+    const obj = (n, body) => { offsets[n] = pos; push(`${n} 0 obj\n`); push(body); push('\nendobj\n'); };
+    const content = [];
+    for (const r of rects) {
+      content.push(`${r.fill} rg ${r.x.toFixed(2)} ${r.y.toFixed(2)} ${r.w.toFixed(2)} ${r.h.toFixed(2)} re f`);
+    }
+    for (const l of lines) {
+      const font = l.bold ? '/F2' : '/F1';
+      // rough width estimate for right alignment (Helvetica avg ~0.52em)
+      const wEst = l.text.length * l.size * 0.52;
+      const x = l.align === 'right' ? l.x - wEst : l.x;
+      content.push(`BT ${font} ${l.size} Tf 0.07 0.15 0.11 rg ${x.toFixed(2)} ${l.y.toFixed(2)} Td (${pdfEscape(l.text)}) Tj ET`);
+    }
+    const stream = content.join('\n');
+    push('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+    obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] ` +
+      `/Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>`);
+    obj(4, `<< /Length ${enc.encode(stream).length} >>\nstream\n${stream}\nendstream`);
+    obj(5, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    obj(6, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    const xrefPos = pos;
+    push('xref\n0 7\n0000000000 65535 f \n');
+    for (let i = 1; i <= 6; i++) push(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+    push(`trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`);
+    const out = new Uint8Array(pos);
+    let off = 0;
+    for (const c of chunks) { out.set(c, off); off += c.length; }
+    return out;
+  }
+
+  /* ---- templates / CSV ---- */
+  function renderTemplate(text, vars = {}) {
+    return String(text || '').replace(/\{(\w+)\}/g, (m, k) =>
+      vars[k] !== undefined && vars[k] !== '' ? String(vars[k]) : m);
+  }
+  function csvEscape(v) {
+    const s = String(v ?? '');
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function ordersToCSV(orders, payments = []) {
+    const head = ['Date', 'Customer', 'Item', 'Qty', 'Rate (INR)', 'Amount (INR)',
+      'Paid (INR)', 'Balance (INR)', 'Payment', 'Status', 'Delivery Date', 'Note'];
+    const rows = (orders || []).map((raw) => {
+      const o = withBalance(raw, payments);
+      return [(o.createdAt || '').slice(0, 10), o.customer || '', o.item || '', o.qty,
+        o.rate, num(o.amount), o.paidAmount, o.balance,
+        o.payment || '', o.status || '', o.deliveryDate || '', o.note || ''].map(csvEscape).join(',');
+    });
+    return '\uFEFF' + [head.join(','), ...rows].join('\r\n') + '\r\n';
+  }
+
+  /* ---- backup / restore ---- */
+  function makeBackup(state) {
+    return {
+      app: 'DukaanDost', version: 2, exportedAt: new Date().toISOString(),
+      orders: state.orders || [], payments: state.payments || [],
+      products: state.products || [], templates: state.templates || [],
+      settings: state.settings || {},
+    };
+  }
+  function validateBackup(obj) {
+    if (!obj || typeof obj !== 'object') return { ok: false, error: 'File sahi nahi lag rahi.' };
+    if (obj.app !== 'DukaanDost') return { ok: false, error: 'Ye DukaanDost backup file nahi hai.' };
+    for (const k of ['orders', 'payments', 'products', 'templates']) {
+      if (obj[k] !== undefined && !Array.isArray(obj[k]))
+        return { ok: false, error: `Backup me ${k} kharab hai.` };
+    }
+    const orders = (obj.orders || []).filter((o) => o && o.customer && o.item);
+    return {
+      ok: true,
+      counts: {
+        orders: orders.length, payments: (obj.payments || []).length,
+        products: (obj.products || []).length, templates: (obj.templates || []).length,
+      },
+      data: {
+        orders: orders.map(normalizeOrder),
+        payments: obj.payments || [], products: obj.products || [],
+        templates: (obj.templates && obj.templates.length) ? obj.templates : structuredClone(DEFAULT_TEMPLATES),
+        settings: { ...DEFAULT_SETTINGS, ...(obj.settings || {}) },
+      },
+    };
+  }
+  function backupDue(settings, orders, today = todayISO()) {
+    if (!(orders || []).length) return false;
+    const last = (settings && settings.lastBackupAt || '').slice(0, 10);
+    if (!last) return true;
+    return daysBetween(last, today) > 7;
+  }
+
+  function isProLicense(license) {
+    return !!(license && license.key && license.instanceId);
+  }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+
+  /* ---- chrome.storage helpers (no-op safe outside extension) ---- */
+  const hasChrome = typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local;
+  function get(keys) {
+    if (!hasChrome) return Promise.resolve({});
+    return chrome.storage.local.get(keys);
+  }
+  function set(obj) {
+    if (!hasChrome) return Promise.resolve();
+    return chrome.storage.local.set(obj);
+  }
+  async function loadState() {
+    const s = await get(['dd_orders', 'dd_payments', 'dd_products',
+      'dd_templates', 'dd_settings', 'dd_license']);
+    return {
+      orders: (Array.isArray(s.dd_orders) ? s.dd_orders : []).map(normalizeOrder),
+      payments: Array.isArray(s.dd_payments) ? s.dd_payments : [],
+      products: Array.isArray(s.dd_products) ? s.dd_products : [],
+      templates: Array.isArray(s.dd_templates) && s.dd_templates.length ? s.dd_templates : structuredClone(DEFAULT_TEMPLATES),
+      settings: { ...DEFAULT_SETTINGS, ...(s.dd_settings || {}) },
+      license: s.dd_license || null,
+    };
+  }
+  async function saveState(state) {
+    await set({
+      dd_orders: state.orders, dd_payments: state.payments || [],
+      dd_products: state.products || [], dd_templates: state.templates,
+      dd_settings: state.settings, dd_license: state.license,
+    });
+  }
+  return {
+    FREE_ORDERS_PER_MONTH, FREE_TEMPLATES, FREE_PRODUCTS, STATUSES, PAYMENTS,
+    GST_RATES, DODO, DEFAULT_TEMPLATES, DEFAULT_SETTINGS,
+    formatINR, todayISO, monthKey, daysBetween, normalizeOrder,
+    orderPayments, paidAmount, balanceOf, deriveStatus, withBalance,
+    isPending, pendingOrders, totals, countThisMonth, canAddOrder,
+    customers, khataFor, canAddProduct, decrementStock, lowStock,
+    isValidUpi, buildUpiLink, gstSplit, amountInWords, buildInvoicePdf,
+    renderTemplate, csvEscape, ordersToCSV, makeBackup, validateBackup,
+    backupDue, isProLicense, uid, get, set, loadState, saveState,
+  };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = DD;

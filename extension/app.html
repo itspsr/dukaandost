@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DukaanDost — Order Book &amp; Hisaab</title><link rel="stylesheet" href="app.css"></head>
+<body>
+<header>
+  <img src="icons/icon48.png" alt="">
+  <div><h1>DukaanDost</h1><p id="shopLine">Order book &amp; hisaab — sab data isi computer par, koi server nahi</p></div>
+  <span id="planBadge" class="badge">Free plan</span>
+</header>
+
+<div id="backupBanner" class="banner" hidden>
+  ⚠️ Backup liye hue 7 din se zyada ho gaye. Data sirf isi computer par hai — Settings &amp; Pro tab se backup download kar lo.
+  <button id="bannerBackup">Abhi backup lo</button>
+</div>
+<div id="lowStockBanner" class="banner warn" hidden></div>
+
+<section class="cards">
+  <div class="card"><span>Aaj ki sale</span><strong id="cToday">₹0</strong></div>
+  <div class="card warn"><span>Udhaar / payment pending</span><strong id="cPending">₹0</strong><small id="cPendingN"></small></div>
+  <div class="card"><span>Is mahine ki sale</span><strong id="cMonth">₹0</strong><small id="cMonthN"></small></div>
+  <div class="card"><span>Aaj delivery</span><strong id="cDelivery">0</strong></div>
+</section>
+
+<nav class="tabs">
+  <button data-tab="orders" class="tab active">📒 Orders</button>
+  <button data-tab="pending" class="tab">⏳ Payment pending</button>
+  <button data-tab="khata" class="tab">📕 Udhaar khata</button>
+  <button data-tab="catalog" class="tab">🏷️ Catalog</button>
+  <button data-tab="customers" class="tab">👥 Customers</button>
+  <button data-tab="templates" class="tab">✍️ Quick replies</button>
+  <button data-tab="settings" class="tab">⚙️ Settings &amp; Pro</button>
+</nav>
+
+<section id="tab-orders" class="panel">
+  <form id="addForm" class="addform">
+    <input id="aCustomer" placeholder="Customer ka naam" required>
+    <select id="aProduct" title="Catalog se chuno (optional)"><option value="">🏷️ Catalog se…</option></select>
+    <input id="aItem" placeholder="Item" required>
+    <input id="aQty" type="number" min="1" step="any" value="1" title="Qty">
+    <input id="aRate" type="number" min="0" step="any" placeholder="Rate ₹" required>
+    <select id="aPayment"><option>COD</option><option>UPI</option><option>Paid</option></select>
+    <input id="aDelivery" type="date" title="Delivery date">
+    <input id="aNote" placeholder="Note (optional)">
+    <button class="primary" type="submit">+ Order add karo</button>
+  </form>
+  <div class="toolbar">
+    <input id="search" placeholder="🔍 Naam ya item khojo">
+    <select id="statusFilter"><option value="">Sab status</option></select>
+    <button id="exportCsv">⬇️ Excel (CSV) export <span class="pro">PRO</span></button>
+    <button id="printHisaab">🖨️ Hisaab print <span class="pro">PRO</span></button>
+  </div>
+  <p id="orderMsg" class="msg"></p>
+  <div class="tablewrap"><table id="ordersTable">
+    <thead><tr><th>Date</th><th>Customer</th><th>Item</th><th>Amount</th><th>Baki (udhaar)</th><th>Payment</th><th>Status</th><th>Delivery</th><th>Bill / QR / Payment</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <p id="emptyOrders" class="empty" hidden>Abhi koi order nahi hai. Upar se pehla order add karo, ya Settings me demo data daal ke dekho.</p>
+</section>
+
+<section id="tab-pending" class="panel" hidden>
+  <p class="hint">Sabse purana udhaar sabse upar. Amount me sirf <b>baki balance</b> dikhta hai (partial payment ghata ke). WhatsApp par reminder bhejne ke liye chat kholo aur DukaanDost panel se “Payment reminder” template type karo — send aap dabayenge.</p>
+  <div class="tablewrap"><table id="pendingTable">
+    <thead><tr><th>Customer</th><th>Item</th><th>Kul</th><th>Baki</th><th>Kitne din pending</th><th>Status</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <p id="emptyPending" class="empty" hidden>Koi payment pending nahi hai 🎉</p>
+</section>
+
+<section id="tab-khata" class="panel" hidden>
+  <p class="hint">Customer chuno — kul udhaar, payment history aur “payment add karo” yahan milega. Khata Free plan me bhi hai.</p>
+  <div class="toolbar">
+    <select id="khataCustomer"><option value="">👤 Customer chuno…</option></select>
+    <span id="khataSummary" class="msg"></span>
+  </div>
+  <div id="khataBody" hidden>
+    <div class="cards">
+      <div class="card"><span>Kul kharid</span><strong id="kTotal">₹0</strong></div>
+      <div class="card"><span>Mil gaya</span><strong id="kPaid">₹0</strong></div>
+      <div class="card warn"><span>Udhaar baki</span><strong id="kUdhaar">₹0</strong></div>
+    </div>
+    <h3>Orders</h3>
+    <div class="tablewrap"><table id="khataOrders">
+      <thead><tr><th>Date</th><th>Item</th><th>Kul</th><th>Mila</th><th>Baki</th><th>Status</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <h3>Payment history</h3>
+    <div class="tablewrap"><table id="khataHistory">
+      <thead><tr><th>Date</th><th>Amount</th><th>Mode</th><th>Note</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p id="emptyKhataHistory" class="empty" hidden>Abhi koi payment entry nahi hai.</p>
+  </div>
+  <p id="emptyKhata" class="empty">Upar se customer chuno.</p>
+</section>
+
+<section id="tab-catalog" class="panel" hidden>
+  <p class="hint">Apne product ek baar save karo — order add karte time list se chuno, price apne aap bharega aur stock ghat jayega. Free plan me 10 product, Pro me unlimited.</p>
+  <form id="productForm" class="addform">
+    <input id="pName" placeholder="Product ka naam" required>
+    <input id="pPrice" type="number" min="0" step="any" placeholder="Price ₹" required>
+    <input id="pStock" type="number" min="0" step="any" placeholder="Stock (optional)">
+    <input id="pUnit" placeholder="Unit (piece/kg…)">
+    <button class="primary" type="submit">+ Product add karo</button>
+  </form>
+  <p id="productMsg" class="msg"></p>
+  <div class="tablewrap"><table id="productsTable">
+    <thead><tr><th>Product</th><th>Price</th><th>Stock</th><th></th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <p id="emptyProducts" class="empty" hidden>Abhi catalog khali hai. Pehla product add karo.</p>
+</section>
+
+<section id="tab-customers" class="panel" hidden>
+  <div class="tablewrap"><table id="customersTable">
+    <thead><tr><th>Customer</th><th>Orders</th><th>Kul kharid</th><th>Mil gaya</th><th>Udhaar baki</th><th>Aakhri order</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <p id="emptyCustomers" class="empty" hidden>Abhi koi customer nahi hai.</p>
+</section>
+
+<section id="tab-templates" class="panel" hidden>
+  <p class="hint">Template me <code>{name}</code> <code>{item}</code> <code>{amount}</code> (baki balance) <code>{upi}</code> <code>{paylink}</code> (UPI payment link) <code>{shop}</code> <code>{delivery}</code> apne aap bhar jayenge. WhatsApp panel me click karne se message sirf type hoga — send aap dabayenge. Bulk/auto-send bilkul nahi hai.</p>
+  <div id="templateList"></div>
+  <button id="addTemplate" class="primary">+ Naya template</button>
+  <p id="templateMsg" class="msg"></p>
+</section>
+
+<section id="tab-settings" class="panel" hidden>
+  <div class="grid2">
+    <div class="card2"><h3>Dukaan ki jaankari</h3>
+      <label>Dukaan ka naam</label><input id="sShop">
+      <label>Owner ka naam</label><input id="sOwner">
+      <label>UPI ID (QR, payment link aur template ke {upi} ke liye)</label><input id="sUpi" placeholder="naam@okhdfcbank">
+      <label>GSTIN (optional, bill par chhapega)</label><input id="sGstin" placeholder="09ABCDE1234F1Z5">
+      <label>GST rate (bill me, amount GST-sahit mana jayega)</label>
+      <select id="sGstRate"><option value="0">0% (GST nahi)</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option><option value="28">28%</option></select>
+      <label>Low-stock alert kitne stock par?</label>
+      <input id="sLowStock" type="number" min="0" max="1000">
+      <label>Payment reminder kitne din baad? <span class="pro">PRO</span></label>
+      <input id="sReminderDays" type="number" min="1" max="30">
+      <button id="saveSettings" class="primary">Save karo</button>
+      <p id="settingsMsg" class="msg"></p>
+    </div>
+    <div class="card2"><h3>⭐ DukaanDost Pro — ₹999/year</h3>
+      <ul>
+        <li>Unlimited orders (Free: mahine ke 20)</li>
+        <li>Bill / Invoice PDF (GST + UPI QR ke saath)</li>
+        <li>UPI QR dikhao — customer scan karke pay kare</li>
+        <li>Unlimited catalog products (Free: 10)</li>
+        <li>Payment &amp; delivery reminders</li>
+        <li>Excel (CSV) export + hisaab print</li>
+        <li>Unlimited quick-reply templates</li>
+      </ul>
+      <p class="hint">Udhaar khata, partial payment aur backup/restore Free plan me bhi hain.</p>
+      <div id="proBox">
+        <button id="buyPro" class="primary">Pro kharido — ₹999/year</button>
+        <label>License key (email par aayegi)</label>
+        <input id="licenseKey" placeholder="XXXX-XXXX-XXXX">
+        <button id="activate">License activate karo</button>
+        <p id="licenseMsg" class="msg"></p>
+      </div>
+      <p id="proActive" class="msg" hidden>✅ Pro active hai. Dhanyavaad!</p>
+    </div>
+    <div class="card2"><h3>💾 Backup / Restore (Free)</h3>
+      <p class="hint">Saara data (orders, khata payments, catalog, templates, settings) ek file me download karo. Laptop badlo ya Chrome reset ho — wahi file import karke sab wapas.</p>
+      <p class="hint" id="lastBackup">Aakhri backup: kabhi nahi</p>
+      <button id="exportBackup" class="primary">⬇️ Backup download karo</button>
+      <label>Backup file se restore karo (purana data badal jayega)</label>
+      <input id="importBackupFile" type="file" accept=".json,application/json">
+      <p id="backupMsg" class="msg"></p>
+    </div>
+    <div class="card2"><h3>Demo data</h3>
+      <p class="hint">UI dekhne ke liye kuch nakli order, catalog aur partial payment daal do. Asli kaam shuru karne se pehle hata dena.</p>
+      <button id="seedDemo">Demo data daalo</button>
+      <button id="clearDemo">Demo data hatao</button>
+      <p id="demoMsg" class="msg"></p>
+    </div>
+  </div>
+</section>
+
+<div id="modal" class="modal" hidden>
+  <div class="modal-box">
+    <button class="modal-close" id="modalClose" aria-label="Band karo">✕</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<footer>DukaanDost WhatsApp ya Meta se juda nahi hai. Koi bulk message, auto-send ya auto-reply nahi hai — har message aap khud bhejte hain. Data sirf is computer par rehta hai.</footer>
+<script src="vendor/qrcode.js"></script>
+<script src="lib.js"></script><script src="app.js"></script>
+</body></html>
