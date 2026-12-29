@@ -3,10 +3,17 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let state = null;
-const pro = () => DD.isProLicense(state.license);
+const pro = () => DD.isProActive(state.license);
 const TABS = ['orders', 'pending', 'khata', 'catalog', 'customers', 'templates', 'settings'];
 
-async function save() { await DD.saveState(state); }
+async function save() {
+  try { await DD.saveState(state); }
+  catch (e) {
+    alert('⚠️ Data save nahi ho paya: ' + (e && e.message ? e.message : e) +
+      '\nBackup export karke rakho aur storage khali karo — ye order abhi save nahi hua hai.');
+    throw e;
+  }
+}
 function requirePro(feature) {
   if (pro()) return true;
   $('orderMsg').textContent = `⭐ ${feature} Pro feature hai (₹999/year). Settings & Pro tab se upgrade karein.`;
@@ -43,14 +50,25 @@ function render() {
   $('cMonth').textContent = DD.formatINR(t.monthSale);
   $('cMonthN').textContent = pro() ? 'Pro: unlimited orders'
     : `Free: is mahine ${DD.countThisMonth(state.orders)}/${DD.FREE_ORDERS_PER_MONTH} order`;
+  const grace = DD.overFreeLimit(state.orders, pro());
+  $('graceBanner').hidden = !grace;
+  if (grace) $('graceBanner').textContent =
+    `⚠️ Free limit (${DD.FREE_ORDERS_PER_MONTH} order/mahina) paar ho gayi hai. Order ab bhi save honge — hisaab kabhi nahi rukega — lekin Bill PDF, QR, reminder aur export Pro me milenge. ⭐ Pro ₹999/year, Settings & Pro tab dekhein.`;
   $('cDelivery').textContent = t.deliveriesToday;
   $('shopLine').textContent = `${state.settings.shopName || 'Meri Dukaan'} · order book & hisaab — sab data isi computer par`;
   const badge = $('planBadge');
   badge.textContent = pro() ? '⭐ Pro plan' : 'Free plan';
   badge.classList.toggle('pro-on', pro());
-  $('proActive').hidden = !pro();
+  $('proActive').hidden = !DD.isProLicense(state.license);
   $('proBox').hidden = pro();
   $('backupBanner').hidden = !DD.backupDue(state.settings, state.orders);
+  DD.storageBytes().then((bytes) => {
+    const el = $('storageBanner');
+    if (!el) return;
+    const warn = bytes !== null && bytes > 8 * 1024 * 1024;
+    el.hidden = !warn;
+    if (warn) el.textContent = `⚠️ Storage ${(bytes / 1048576).toFixed(1)} MB / ~10 MB bhar gaya hai. Backup export karo, purane order archive karo — warna naye order save hona band ho sakte hain.`;
+  });
   const low = DD.lowStock(state.products, state.settings.lowStockThreshold);
   $('lowStockBanner').hidden = !low.length;
   if (low.length) {
@@ -66,7 +84,7 @@ function statusSelect(o) {
 function orderRow(o) {
   return `<tr>
     <td>${(o.createdAt || '').slice(0, 10)}</td>
-    <td><b>${esc(o.customer)}</b>${o.demo ? ' <small>(demo)</small>' : ''}</td>
+    <td><b>${esc(o.customer)}</b>${o.demo ? ' <small>(demo)</small>' : ''}${o.phone ? `<br><small>${esc(o.phone)}</small>` : ''}</td>
     <td>${esc(o.item)}${o.qty > 1 ? ` <small>× ${o.qty}</small>` : ''}${o.note ? `<br><small>${esc(o.note)}</small>` : ''}</td>
     <td>${DD.formatINR(o.amount)}</td>
     <td>${o.balance > 0 ? `<span class="low">${DD.formatINR(o.balance)}</span>` : '—'}</td>
@@ -154,11 +172,18 @@ function renderCatalog() {
 function renderCustomers() {
   const rows = DD.customers(state.orders, state.payments);
   $('customersTable').querySelector('tbody').innerHTML = rows.map((c) => `<tr>
-    <td><b>${esc(c.name)}</b></td><td>${c.orders}</td><td>${DD.formatINR(c.total)}</td>
+    <td><b>${esc(c.name)}</b></td><td>${esc((c.phones || []).join(', ') || '—')}</td><td>${c.orders}</td><td>${DD.formatINR(c.total)}</td>
     <td>${DD.formatINR(c.paid)}</td>
     <td>${c.pending ? `<span class="low">${DD.formatINR(c.pending)}</span>` : '—'}</td>
     <td>${(c.lastAt || '').slice(0, 10)}</td></tr>`).join('');
   $('emptyCustomers').hidden = rows.length > 0;
+  for (const [id, label] of [['mergeFrom', 'Purana naam chuno…'], ['mergeTo', 'Sahi naam chuno…']]) {
+    const sel = $(id); if (!sel) continue;
+    const cur = sel.value;
+    sel.innerHTML = `<option value="">${label}</option>` +
+      rows.map((c) => `<option value="${esc(c.name)}">${esc(c.name)} (${c.orders} order)</option>`).join('');
+    if (cur && rows.some((c) => c.name === cur)) sel.value = cur;
+  }
 }
 function renderTemplates() {
   $('templateList').innerHTML = state.templates.map((t, i) => `<div class="tpl">
@@ -183,6 +208,7 @@ function renderSettings() {
   $('sUpi').value = state.settings.upi || '';
   $('sGstin').value = state.settings.gstin || '';
   $('sGstRate').value = String(state.settings.gstRate || 0);
+  $('sBillPrefix').value = state.settings.billPrefix || '';
   $('sLowStock').value = state.settings.lowStockThreshold ?? 5;
   $('sReminderDays').value = state.settings.reminderDays || 2;
   $('lastBackup').textContent = 'Aakhri backup: ' +
@@ -204,19 +230,19 @@ async function makeBill(orderId) {
   const payAmt = o.balance > 0 ? o.balance : o.amount;
   const link = DD.buildUpiLink({
     upi: s.upi, shopName: s.shopName, amount: payAmt,
-    note: `Bill ${raw.billNo} ${s.shopName}`,
+    note: `Bill ${DD.billLabel(s.billPrefix, raw.billNo)} ${s.shopName}`,
   });
   const pdf = DD.buildInvoicePdf({
     shopName: s.shopName, ownerName: s.ownerName, gstin: s.gstin, upi: s.upi,
-    billNo: raw.billNo, date: DD.todayISO(), customer: o.customer,
+    billNo: raw.billNo, billPrefix: s.billPrefix, date: DD.todayISO(), customer: o.customer,
     items: [{ name: o.item, qty: o.qty, rate: o.rate }],
     total: o.amount, gstRate: s.gstRate, paid: o.paidAmount, balance: o.balance,
     qrModules: link ? qrModules(link) : null,
   });
   window.__lastBillPdf = pdf; // smoke-test hook
   download(new Blob([pdf], { type: 'application/pdf' }),
-    `bill-${raw.billNo}-${o.customer.replace(/\s+/g, '-')}.pdf`);
-  $('orderMsg').textContent = `🧾 Bill No. ${raw.billNo} ban gaya — download ho raha hai.`;
+    `bill-${DD.billLabel(s.billPrefix, raw.billNo)}-${o.customer.replace(/\s+/g, '-')}.pdf`);
+  $('orderMsg').textContent = `🧾 Bill No. ${DD.billLabel(s.billPrefix, raw.billNo)} ban gaya — download ho raha hai.`;
 }
 function showQr(orderId) {
   if (!requirePro('UPI QR')) return;
@@ -336,16 +362,15 @@ async function init() {
   };
   $('addForm').onsubmit = async (e) => {
     e.preventDefault();
-    if (!DD.canAddOrder(state.orders, pro())) {
-      $('orderMsg').textContent = `Free plan me mahine ke ${DD.FREE_ORDERS_PER_MONTH} order pure ho gaye. ⭐ Pro (₹999/year) me unlimited — Settings & Pro tab dekhein.`;
-      return;
-    }
+    // Grace mode (v0.3): order hamesha save hoga, free limit par bhi.
     const payment = $('aPayment').value;
     const qty = Number($('aQty').value) || 1;
     const rate = Number($('aRate').value) || 0;
     const productId = $('aProduct').value || '';
     const order = {
-      id: DD.uid(), customer: $('aCustomer').value.trim(), item: $('aItem').value.trim(),
+      id: DD.uid(), customer: $('aCustomer').value.trim(),
+      phone: DD.normalizePhone($('aPhone').value) || '',
+      item: $('aItem').value.trim(),
       qty, rate, amount: Math.round(qty * rate * 100) / 100, payment,
       status: payment === 'Paid' ? 'Paid' : 'Pending',
       deliveryDate: $('aDelivery').value || '', note: $('aNote').value.trim(),
@@ -358,7 +383,9 @@ async function init() {
         amount: order.amount, mode: 'UPI', date: DD.todayISO(), note: 'Order ke saath payment' });
     }
     await save();
-    $('orderMsg').textContent = '✅ Order add ho gaya.';
+    $('orderMsg').textContent = DD.overFreeLimit(state.orders, pro())
+      ? `✅ Order save ho gaya. Free limit (${DD.FREE_ORDERS_PER_MONTH}/mahina) paar hai — order hamesha save honge, Bill/QR/export Pro me milenge.`
+      : '✅ Order add ho gaya.';
     e.target.reset(); $('aQty').value = 1; render();
   };
 
@@ -404,6 +431,7 @@ async function init() {
       ownerName: $('sOwner').value.trim(), upi,
       gstin: $('sGstin').value.trim().toUpperCase(),
       gstRate: Number($('sGstRate').value) || 0,
+      billPrefix: $('sBillPrefix').value.trim().slice(0, 8),
       lowStockThreshold: Math.max(0, Number($('sLowStock').value) || 0),
       reminderDays: Math.max(1, Number($('sReminderDays').value) || 2),
     };
@@ -419,7 +447,7 @@ async function init() {
     if (!file) return;
     try {
       const obj = JSON.parse(await file.text());
-      const res = DD.validateBackup(obj);
+      const res = DD.validateBackup(obj, state.settings && state.settings.billNext);
       if (!res.ok) { $('backupMsg').textContent = '⚠️ ' + res.error; return; }
       const c = res.counts;
       const ok = confirm(
@@ -447,6 +475,14 @@ async function init() {
     $('licenseMsg').textContent = 'Payment verification chal raha hai — checkout jald live hoga. Agar page par "link isn\'t available" dikhe to kuch din baad try karein.';
     window.open(DD.DODO.checkoutPro, '_blank');
   };
+  async function dodoPost(path, body) {
+    const r = await fetch(DD.DODO.apiBase + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await r.json().catch(() => ({}));
+    return { ok: r.ok, status: r.status, data };
+  }
   $('activate').onclick = async () => {
     const key = $('licenseKey').value.trim();
     if (!key) { $('licenseMsg').textContent = 'License key daaliye.'; return; }
@@ -456,20 +492,50 @@ async function init() {
     }
     $('licenseMsg').textContent = 'Check ho raha hai…';
     try {
-      const r = await fetch(`${DD.DODO.apiBase}/licenses/activate`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ license_key: key, name: 'DukaanDost' }),
-      });
-      const data = await r.json().catch(() => ({}));
-      const inst = data.license_key_instance || data.instance || {};
-      if (!r.ok || !inst.id) throw new Error('invalid');
+      const r = await dodoPost('/licenses/activate',
+        { license_key: key, name: 'DukaanDost ' + (navigator.platform || 'browser') });
+      const data = r.data;
+      const instId = data.id || (data.license_key_instance || {}).id || (data.instance || {}).id;
+      if (!r.ok || !instId) throw new Error('invalid');
       if (data.business_id && data.business_id !== DD.DODO.businessId) throw new Error('wrong business');
-      state.license = { key, instanceId: inst.id, lastValidated: Date.now() };
+      state.license = { key, instanceId: instId, activatedAt: Date.now(), lastValidated: Date.now() };
       await save(); render();
       $('licenseMsg').textContent = '✅ Pro active ho gaya!';
     } catch (e) {
       $('licenseMsg').textContent = 'License key sahi nahi lagi. Dobara check karke daaliye.';
     }
+  };
+
+  $('deactivate').onclick = async () => {
+    if (!DD.isProLicense(state.license)) return;
+    if (!confirm('Is device se Pro deactivate karein? Data bilkul safe rahega, license dusre device par use ho sakegi.')) return;
+    try {
+      await dodoPost('/licenses/deactivate', {
+        license_key: state.license.key,
+        license_key_instance_id: state.license.instanceId,
+      });
+    } catch (e) { /* offline: local clear phir bhi */ }
+    state.license = null;
+    await save(); render();
+    $('licenseMsg').textContent = 'Is device se Pro deactivate ho gaya. License key dusre device par activate ho sakti hai.';
+  };
+
+  $('mergeBtn').onclick = async () => {
+    const from = $('mergeFrom').value, to = $('mergeTo').value;
+    if (!from || !to) { $('mergeMsg').textContent = 'Dono naam chuno.'; return; }
+    if (from.trim().toLowerCase() === to.trim().toLowerCase()) {
+      $('mergeMsg').textContent = 'Dono naam ek hi hain.'; return;
+    }
+    const preview = DD.mergeCustomers(state, from, to);
+    const ok = confirm(
+      `"${from}" ke ${preview.movedOrders} order aur ${preview.movedPayments} payment "${to}" me merge ho jayenge.\n` +
+      'Ye wapas nahi hoga (chaaho to pehle backup le lo). Pakka karein?');
+    if (!ok) { $('mergeMsg').textContent = 'Merge cancel kar diya.'; return; }
+    state.orders = preview.orders;
+    state.payments = preview.payments;
+    await save(); render();
+    $('mergeMsg').textContent =
+      `✅ Merge ho gaya: ${preview.movedOrders} order, ${preview.movedPayments} payment ab "${to}" ke naam par hain.`;
   };
 
   $('seedDemo').onclick = async () => {
@@ -507,5 +573,34 @@ async function init() {
   };
 
   render();
+  // License re-validate (max 1x/day). Offline grace 7 din; data kabhi lock nahi.
+  if (DD.shouldValidateLicense(state.license)) {
+    try {
+      const r = await dodoPost('/licenses/validate', {
+        license_key: state.license.key,
+        license_key_instance_id: state.license.instanceId,
+      });
+      const result = r.ok ? (r.data.valid === false ? 'invalid' : 'valid') : 'offline';
+      const decision = DD.licenseDecision(state.license, Date.now(), result);
+      if (decision === 'keep') {
+        state.license.lastValidated = Date.now();
+        delete state.license.stale;
+        await save(); render();
+      } else if (decision === 'clear') {
+        state.license = null;
+        await save(); render();
+        $('licenseMsg').textContent = 'License ab valid nahi hai — Pro band ho gaya, lekin aapka saara data bilkul safe hai.';
+      } else if (decision === 'stale') {
+        state.license.stale = true;
+        await save(); render();
+        $('licenseMsg').textContent = '7 din se license verify nahi ho paya (internet?). Pro features ruke hain, data bilkul safe hai — internet aate hi dashboard kholo, Pro wapas chalu ho jayega.';
+      }
+    } catch (e) {
+      if (DD.licenseDecision(state.license, Date.now(), 'offline') === 'stale') {
+        state.license.stale = true;
+        await save(); render();
+      }
+    }
+  }
 }
 init();

@@ -2,7 +2,9 @@
 /* DukaanDost shared logic — pure functions + storage helpers. No network except
    optional Dodo license check (Pro checkout pending payment verification).
    v0.2.0: bill/invoice PDF, UPI QR+paylink, product catalog+stock,
-   udhaar khata (partial payments ledger), backup/restore. All local. */
+   udhaar khata (partial payments ledger), backup/restore. All local.
+   v0.3.0: grace mode (orders always record), customer merge, optional
+   phone, bill device prefix, license validate/deactivate. */
 const DD = (() => {
   const FREE_ORDERS_PER_MONTH = 20;
   const FREE_TEMPLATES = 5;
@@ -23,7 +25,7 @@ const DD = (() => {
   ];
   const DEFAULT_SETTINGS = {
     shopName: 'Meri Dukaan', ownerName: '', upi: '', reminderDays: 2,
-    gstin: '', gstRate: 0, lowStockThreshold: 5, lastBackupAt: '', billNext: 1,
+    gstin: '', gstRate: 0, lowStockThreshold: 5, lastBackupAt: '', billNext: 1, billPrefix: '',
   };
 
   const num = (v) => Number(v) || 0;
@@ -110,10 +112,78 @@ const DD = (() => {
     };
   }
   function countThisMonth(orders, today = todayISO()) {
-    return (orders || []).filter((o) => monthKey(o.createdAt) === monthKey(today)).length;
+    // Cancelled orders never count toward the free cap (DEV feedback 2026-12-27);
+    // deleted orders are gone from storage, so they don't count either.
+    return (orders || []).filter((o) =>
+      o.status !== 'Cancelled' && monthKey(o.createdAt) === monthKey(today)).length;
+  }
+  /* Same display name with >1 distinct phone = ambiguous identity.
+     Panel must fail closed: warn and don't auto-fill amounts. */
+  function ambiguousCustomer(orders, customerName) {
+    const key = (customerName || '').trim().toLowerCase();
+    const phones = new Set();
+    for (const o of orders || []) {
+      if ((o.customer || '').trim().toLowerCase() !== key) continue;
+      const p = String(o.phone || '').replace(/\D/g, '');
+      if (p) phones.add(p);
+    }
+    return phones.size > 1;
+  }
+  /* Unsaved contact: header shows a phone number, not a name. Orders saved
+     under the number split from orders saved after the contact is named. */
+  function looksLikePhone(name) {
+    const t = String(name || '').trim();
+    return /^[+\d][\d\s\-()]{6,}$/.test(t) && t.replace(/\D/g, '').length >= 10;
   }
   function canAddOrder(orders, pro, today = todayISO()) {
     return pro || countThisMonth(orders, today) < FREE_ORDERS_PER_MONTH;
+  }
+  /* v0.3 grace mode: recording an order is NEVER blocked. Past the free
+     20/month the order still saves (a seller must not lose a day's order);
+     only Pro-only actions (bill PDF, QR, reminders, export) stay gated,
+     and viewing/khata/payments always work. */
+  function overFreeLimit(orders, pro, today = todayISO()) {
+    return !pro && countThisMonth(orders, today) >= FREE_ORDERS_PER_MONTH;
+  }
+  function normalizePhone(phone) {
+    const d = String(phone || '').replace(/\D/g, '');
+    return d.length >= 10 ? d.slice(-10) : d;
+  }
+  /* Merge customer `from` into `to`: rename matching orders + payments
+     (case-insensitive). Pure — returns new arrays + counts. If the source
+     has exactly one phone and target orders lack one, carry it over. */
+  function mergeCustomers(state, from, to) {
+    const fromKey = String(from || '').trim().toLowerCase();
+    const toName = String(to || '').trim();
+    const orders = (state && state.orders) || [];
+    const payments = (state && state.payments) || [];
+    if (!fromKey || !toName || fromKey === toName.toLowerCase()) {
+      return { orders, payments, movedOrders: 0, movedPayments: 0 };
+    }
+    const srcPhones = [...new Set(orders
+      .filter((o) => (o.customer || '').trim().toLowerCase() === fromKey)
+      .map((o) => normalizePhone(o.phone)).filter((p) => p.length >= 10))];
+    let movedOrders = 0, movedPayments = 0;
+    const newOrders = orders.map((o) => {
+      const key = (o.customer || '').trim().toLowerCase();
+      if (key === fromKey) { movedOrders++; return { ...o, customer: toName }; }
+      if (key === toName.toLowerCase() && !normalizePhone(o.phone) && srcPhones.length === 1) {
+        return { ...o, phone: srcPhones[0] };
+      }
+      return o;
+    });
+    const newPayments = payments.map((p) => {
+      if ((p.customer || '').trim().toLowerCase() === fromKey) {
+        movedPayments++; return { ...p, customer: toName };
+      }
+      return p;
+    });
+    return { orders: newOrders, payments: newPayments, movedOrders, movedPayments };
+  }
+  /* Bill label with optional device prefix, e.g. "A-42" (second counter). */
+  function billLabel(prefix, billNo) {
+    const p = String(prefix || '').replace(/[^A-Za-z0-9\-/]/g, '').slice(0, 8);
+    return p + String(billNo ?? '');
   }
   function customers(orders, payments = []) {
     const map = new Map();
@@ -122,10 +192,12 @@ const DD = (() => {
       const o = withBalance(raw, payments);
       const key = (o.customer || '').trim().toLowerCase();
       if (!key) continue;
-      const c = map.get(key) || { name: o.customer.trim(), orders: 0, total: 0, pending: 0, paid: 0, lastAt: '' };
+      const c = map.get(key) || { name: o.customer.trim(), orders: 0, total: 0, pending: 0, paid: 0, lastAt: '', phones: [] };
       c.orders++; c.total += num(o.amount); c.pending = round2(c.pending + o.balance);
       c.paid = round2(c.paid + o.paidAmount);
       if ((o.createdAt || '') > c.lastAt) c.lastAt = o.createdAt;
+      const ph = normalizePhone(o.phone);
+      if (ph.length >= 10 && !c.phones.includes(ph)) c.phones.push(ph);
       map.set(key, c);
     }
     return [...map.values()].sort((a, b) => b.total - a.total);
@@ -229,7 +301,7 @@ const DD = (() => {
     add('BILL / INVOICE', W - M, y, 13, true, 'right');
     y -= 16;
     if (inv.ownerName) { add(inv.ownerName, M, y, 10); }
-    add(`Bill No: ${inv.billNo}`, W - M, y, 10, false, 'right');
+    add(`Bill No: ${billLabel(inv.billPrefix, inv.billNo)}`, W - M, y, 10, false, 'right');
     y -= 14;
     if (inv.gstin) { add(`GSTIN: ${inv.gstin}`, M, y, 10); }
     add(`Date: ${inv.date}`, W - M, y, 10, false, 'right');
@@ -357,7 +429,7 @@ const DD = (() => {
       settings: state.settings || {},
     };
   }
-  function validateBackup(obj) {
+  function validateBackup(obj, currentBillNext) {
     if (!obj || typeof obj !== 'object') return { ok: false, error: 'File sahi nahi lag rahi.' };
     if (obj.app !== 'DukaanDost') return { ok: false, error: 'Ye DukaanDost backup file nahi hai.' };
     for (const k of ['orders', 'payments', 'products', 'templates']) {
@@ -375,7 +447,15 @@ const DD = (() => {
         orders: orders.map(normalizeOrder),
         payments: obj.payments || [], products: obj.products || [],
         templates: (obj.templates && obj.templates.length) ? obj.templates : structuredClone(DEFAULT_TEMPLATES),
-        settings: { ...DEFAULT_SETTINGS, ...(obj.settings || {}) },
+        settings: (() => {
+          const merged = { ...DEFAULT_SETTINGS, ...(obj.settings || {}) };
+          // Bill counter must never move backwards on restore, or numbers
+          // already given to customers get reused (DEV feedback 2026-12-27).
+          const maxBill = orders.reduce((m, o) => Math.max(m, Number(o.billNo) || 0), 0);
+          merged.billNext = Math.max(Number(merged.billNext) || 1,
+            Number(currentBillNext) || 1, maxBill + 1);
+          return merged;
+        })(),
       },
     };
   }
@@ -389,6 +469,28 @@ const DD = (() => {
   function isProLicense(license) {
     return !!(license && license.key && license.instanceId);
   }
+  /* Pro features active (data itself is never locked either way). A license
+     that could not be re-validated for >7 days goes stale: Pro features
+     pause until validation succeeds, orders/khata stay fully usable. */
+  function isProActive(license) {
+    return isProLicense(license) && !license.stale;
+  }
+  const LICENSE_VALIDATE_MS = 24 * 3600 * 1000;      // re-validate at most daily
+  const LICENSE_GRACE_MS = 7 * 24 * 3600 * 1000;     // offline grace
+  function shouldValidateLicense(license, now = Date.now()) {
+    return isProLicense(license) &&
+      now - (Number(license.lastValidated) || 0) > LICENSE_VALIDATE_MS;
+  }
+  /* result: 'valid' | 'invalid' | 'offline'. Returns the action to take:
+     'keep' (update lastValidated), 'clear' (server said invalid),
+     'grace' (offline, within 7 days — keep Pro), 'stale' (offline past
+     grace — pause Pro features, never touch data). */
+  function licenseDecision(license, now, result) {
+    if (!isProLicense(license)) return 'none';
+    if (result === 'valid') return 'keep';
+    if (result === 'invalid') return 'clear';
+    return now - (Number(license.lastValidated) || 0) > LICENSE_GRACE_MS ? 'stale' : 'grace';
+  }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
   /* ---- chrome.storage helpers (no-op safe outside extension) ---- */
@@ -399,7 +501,18 @@ const DD = (() => {
   }
   function set(obj) {
     if (!hasChrome) return Promise.resolve();
-    return chrome.storage.local.set(obj);
+    // MV3 promise rejects on quota/write failure; also check lastError for
+    // callback-style environments. A silently failed ledger write is the
+    // worst failure mode, so callers must see the error.
+    return Promise.resolve(chrome.storage.local.set(obj)).then(() => {
+      const err = chrome.runtime && chrome.runtime.lastError;
+      if (err) throw new Error(err.message || 'Storage write failed');
+    });
+  }
+  async function storageBytes() {
+    if (!hasChrome || !chrome.storage.local.getBytesInUse) return null;
+    try { return await chrome.storage.local.getBytesInUse(null); }
+    catch (e) { return null; }
   }
   async function loadState() {
     const s = await get(['dd_orders', 'dd_payments', 'dd_products',
@@ -425,11 +538,13 @@ const DD = (() => {
     GST_RATES, DODO, DEFAULT_TEMPLATES, DEFAULT_SETTINGS,
     formatINR, todayISO, monthKey, daysBetween, normalizeOrder,
     orderPayments, paidAmount, balanceOf, deriveStatus, withBalance,
-    isPending, pendingOrders, totals, countThisMonth, canAddOrder,
+    isPending, pendingOrders, totals, countThisMonth, canAddOrder, overFreeLimit,
+    normalizePhone, mergeCustomers, billLabel, ambiguousCustomer, looksLikePhone, storageBytes,
     customers, khataFor, canAddProduct, decrementStock, lowStock,
     isValidUpi, buildUpiLink, gstSplit, amountInWords, buildInvoicePdf,
     renderTemplate, csvEscape, ordersToCSV, makeBackup, validateBackup,
-    backupDue, isProLicense, uid, get, set, loadState, saveState,
+    backupDue, isProLicense, isProActive, shouldValidateLicense, licenseDecision,
+    LICENSE_VALIDATE_MS, LICENSE_GRACE_MS, uid, get, set, loadState, saveState,
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = DD;

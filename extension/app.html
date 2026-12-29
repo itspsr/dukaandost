@@ -8,11 +8,13 @@
   <span id="planBadge" class="badge">Free plan</span>
 </header>
 
+<div id="storageBanner" class="banner warn" hidden></div>
 <div id="backupBanner" class="banner" hidden>
   ⚠️ Backup liye hue 7 din se zyada ho gaye. Data sirf isi computer par hai — Settings &amp; Pro tab se backup download kar lo.
   <button id="bannerBackup">Abhi backup lo</button>
 </div>
 <div id="lowStockBanner" class="banner warn" hidden></div>
+<div id="graceBanner" class="banner warn" hidden></div>
 
 <section class="cards">
   <div class="card"><span>Aaj ki sale</span><strong id="cToday">₹0</strong></div>
@@ -34,6 +36,7 @@
 <section id="tab-orders" class="panel">
   <form id="addForm" class="addform">
     <input id="aCustomer" placeholder="Customer ka naam" required>
+    <input id="aPhone" type="tel" placeholder="Phone (optional)">
     <select id="aProduct" title="Catalog se chuno (optional)"><option value="">🏷️ Catalog se…</option></select>
     <input id="aItem" placeholder="Item" required>
     <input id="aQty" type="number" min="1" step="any" value="1" title="Qty">
@@ -111,8 +114,16 @@
 </section>
 
 <section id="tab-customers" class="panel" hidden>
+  <p class="hint">Ek hi customer do naam se save ho gaya (jaise number aur phir naam)? Yahan merge karo — saare order aur payment ek naam par aa jayenge.</p>
+  <div class="toolbar">
+    <select id="mergeFrom"><option value="">Purana naam chuno…</option></select>
+    <span>→</span>
+    <select id="mergeTo"><option value="">Sahi naam chuno…</option></select>
+    <button id="mergeBtn" class="primary">Merge karo</button>
+    <span id="mergeMsg" class="msg"></span>
+  </div>
   <div class="tablewrap"><table id="customersTable">
-    <thead><tr><th>Customer</th><th>Orders</th><th>Kul kharid</th><th>Mil gaya</th><th>Udhaar baki</th><th>Aakhri order</th></tr></thead>
+    <thead><tr><th>Customer</th><th>Phone</th><th>Orders</th><th>Kul kharid</th><th>Mil gaya</th><th>Udhaar baki</th><th>Aakhri order</th></tr></thead>
     <tbody></tbody>
   </table></div>
   <p id="emptyCustomers" class="empty" hidden>Abhi koi customer nahi hai.</p>
@@ -134,6 +145,8 @@
       <label>GSTIN (optional, bill par chhapega)</label><input id="sGstin" placeholder="09ABCDE1234F1Z5">
       <label>GST rate (bill me, amount GST-sahit mana jayega)</label>
       <select id="sGstRate"><option value="0">0% (GST nahi)</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option><option value="28">28%</option></select>
+      <label>Bill number prefix (optional, dusre counter ke liye — jaise A-)</label>
+      <input id="sBillPrefix" placeholder="A-" maxlength="8">
       <label>Low-stock alert kitne stock par?</label>
       <input id="sLowStock" type="number" min="0" max="1000">
       <label>Payment reminder kitne din baad? <span class="pro">PRO</span></label>
@@ -143,7 +156,7 @@
     </div>
     <div class="card2"><h3>⭐ DukaanDost Pro — ₹999/year</h3>
       <ul>
-        <li>Unlimited orders (Free: mahine ke 20)</li>
+        <li>Unlimited orders (Free: mahine ke 20, uske baad bhi order save hota hai — sirf Pro features rukte hain)</li>
         <li>Bill / Invoice PDF (GST + UPI QR ke saath)</li>
         <li>UPI QR dikhao — customer scan karke pay kare</li>
         <li>Unlimited catalog products (Free: 10)</li>
@@ -160,7 +173,11 @@
         <button id="activate">License activate karo</button>
         <p id="licenseMsg" class="msg"></p>
       </div>
-      <p id="proActive" class="msg" hidden>✅ Pro active hai. Dhanyavaad!</p>
+      <div id="proActive" hidden>
+        <p class="msg">✅ Pro active hai. Dhanyavaad!</p>
+        <button id="deactivate">Is device se Pro deactivate karo</button>
+        <p id="licenseMsg2" class="msg"></p>
+      </div>
     </div>
     <div class="card2"><h3>💾 Backup / Restore (Free)</h3>
       <p class="hint">Saara data (orders, khata payments, catalog, templates, settings) ek file me download karo. Laptop badlo ya Chrome reset ho — wahi file import karke sab wapas.</p>

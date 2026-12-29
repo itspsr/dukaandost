@@ -85,6 +85,7 @@
     </div>
     <div class="card"><h3>Naya order likho</h3>
       <label>Customer ka naam</label><input id="dd-f-customer" placeholder="Naam">
+      <label>Phone (optional)</label><input id="dd-f-phone" type="tel" placeholder="98765 43210">
       <label>Catalog se chuno (optional)</label><select id="dd-f-product"><option value="">🏷️ Catalog se…</option></select>
       <label>Item</label><input id="dd-f-item" placeholder="Jaise: Neeli saree">
       <div class="row"><div><label>Qty</label><input id="dd-f-qty" type="number" min="1" step="any" value="1"></div>
@@ -125,11 +126,16 @@
       (o.customer || '').trim().toLowerCase() === name.trim().toLowerCase() && o.status !== 'Cancelled');
     const withBal = mine.map((o) => DD.withBalance(o, state.payments));
     const pending = withBal.reduce((s, o) => s + o.balance, 0);
+    const warn = DD.looksLikePhone(name)
+      ? '<div class="order">⚠️ Ye unsaved number hai — pehle contact save karo, warna naam save hone par hisaab do jagah bat jayega.</div>'
+      : (DD.ambiguousCustomer(state.orders, name)
+        ? '<div class="order">⚠️ Is naam ke ek se zyada number mile — galat customer ka hisaab dikh sakta hai. Template me amount khud check karo.</div>' : '');
     box.innerHTML = `<b>${escapeHtml(name)}</b> · ${mine.length} order` +
       (pending ? ` · <span class="pending">${DD.formatINR(pending)} udhaar baki</span>` : ' · hisaab clear ✅');
-    list.innerHTML = withBal.slice(-4).reverse().map((o) =>
+    list.innerHTML = warn + withBal.slice(-4).reverse().map((o) =>
       `<div class="order">${escapeHtml(o.item)} — ${DD.formatINR(o.amount)}${o.balance > 0 ? ` · baki ${DD.formatINR(o.balance)}` : ''} · ${o.status} · ${(o.createdAt || '').slice(0, 10)}</div>`).join('');
     if (!$('dd-f-customer').value) $('dd-f-customer').value = name;
+    if (DD.looksLikePhone(name) && !$('dd-f-phone').value) $('dd-f-phone').value = name;
   }
   function renderCatalog() {
     const sel = $('dd-f-product');
@@ -155,7 +161,9 @@
         const latestRaw = [...(state.orders || [])].reverse()
           .find((o) => (o.customer || '').trim().toLowerCase() === name.trim().toLowerCase());
         const latest = latestRaw ? DD.withBalance(latestRaw, state.payments) : null;
-        const amt = latest ? (latest.balance > 0 ? latest.balance : latest.amount)
+        const ambiguous = DD.ambiguousCustomer(state.orders, name);
+        const amt = ambiguous ? '{amount}'
+          : latest ? (latest.balance > 0 ? latest.balance : latest.amount)
           : (Number($('dd-f-amount').value) * (Number($('dd-f-qty').value) || 1) || '{amount}');
         const paylink = DD.buildUpiLink({
           upi: state.settings.upi, shopName: state.settings.shopName,
@@ -199,14 +207,12 @@
       return;
     }
     state = await DD.loadState();
-    if (!DD.canAddOrder(state.orders, DD.isProLicense(state.license))) {
-      $('dd-msg').textContent = `Free plan me mahine ke ${DD.FREE_ORDERS_PER_MONTH} order ho gaye. Pro (₹999/year) me unlimited — dashboard se upgrade karein.`;
-      return;
-    }
+    // Grace mode (v0.3): order hamesha save hoga, free limit par bhi.
     const payment = $('dd-f-payment').value;
     const productId = $('dd-f-product').value || '';
     const order = {
-      id: DD.uid(), customer, item, qty, rate, amount, payment,
+      id: DD.uid(), customer, phone: DD.normalizePhone($('dd-f-phone').value) || '',
+      item, qty, rate, amount, payment,
       status: payment === 'Paid' ? 'Paid' : 'Pending',
       deliveryDate: $('dd-f-delivery').value || '', note: $('dd-f-note').value.trim(),
       productId, createdAt: new Date().toISOString(),
@@ -217,8 +223,14 @@
       state.payments.push({ id: DD.uid(), orderId: order.id, customer,
         amount, mode: 'UPI', date: DD.todayISO(), note: 'Order ke saath payment' });
     }
-    await DD.saveState(state);
-    $('dd-msg').textContent = '✅ Order save ho gaya.';
+    try { await DD.saveState(state); }
+    catch (e) {
+      $('dd-msg').textContent = '⚠️ Order save nahi hua: ' + (e && e.message ? e.message : e) + ' — dashboard se backup lo.';
+      return;
+    }
+    $('dd-msg').textContent = DD.overFreeLimit(state.orders, DD.isProActive(state.license))
+      ? `✅ Order save ho gaya. Free limit (${DD.FREE_ORDERS_PER_MONTH}/mahina) paar hai — order hamesha save honge, Bill/QR Pro me milenge.`
+      : '✅ Order save ho gaya.';
     $('dd-f-item').value = ''; $('dd-f-amount').value = ''; $('dd-f-note').value = '';
     $('dd-f-qty').value = 1; $('dd-f-product').value = '';
     renderCustomer(); renderCatalog(); renderTemplates();

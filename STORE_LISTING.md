@@ -1,4 +1,4 @@
-# Chrome Web Store listing draft — DukaanDost v0.2.0 (NOT submitted)
+# Chrome Web Store listing draft — DukaanDost v0.3.0 (draft item exists, NOT submitted — Google 2/2 extension limit)
 
 - **Name:** DukaanDost — WhatsApp Order Book & Hisaab
 - **Category:** Productivity / Tools
@@ -27,12 +27,18 @@ IMPORTANT — what DukaanDost does NOT do:
 • No reading or storing your WhatsApp messages or contacts
 • No server — all data stays on your computer
 
+NEW in v0.3: Grace mode — orders always save even past the free
+20/month limit (only Pro features gate; cancelled orders don't count),
+customer merge tool, optional phone field, bill device prefix (A-42),
+license validate/deactivate with 7-day offline grace. Plus bill counter
+never rolls back on restore and storage-full warnings.
+
 NEW in v0.2: Bill/Invoice PDF with GST split and UPI QR printed on it,
 UPI QR modal for exact-balance payment, product catalog with stock and
 low-stock alerts, udhaar khata with partial payments (balance tracked per
 customer), and full backup/restore — all generated locally.
 
-Free: 20 orders/month, 5 quick-reply templates, 10 catalog products,
+Free: 20 orders/month (grace mode: orders keep saving past the limit), 5 quick-reply templates, 10 catalog products,
 udhaar khata, backup/restore, full dashboard.
 Pro (₹999/year): unlimited orders/templates/products, bill PDF, UPI QR,
 payment/delivery reminders, Excel export.

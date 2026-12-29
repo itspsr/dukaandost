@@ -11,12 +11,14 @@
 [![License: MIT](https://img.shields.io/github/license/itspsr/dukaandost?style=flat-square&color=green)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/itspsr/dukaandost?style=flat-square&color=yellow)](https://github.com/itspsr/dukaandost/stargazers)
 [![Last commit](https://img.shields.io/github/last-commit/itspsr/dukaandost?style=flat-square)](https://github.com/itspsr/dukaandost/commits/main)
-[![Version](https://img.shields.io/badge/version-0.2.0-blue?style=flat-square)](extension/manifest.json)
+[![Version](https://img.shields.io/badge/version-0.3.0-blue?style=flat-square)](extension/manifest.json)
 [![Chrome Extension](https://img.shields.io/badge/Chrome-Extension%20(MV3)-4285F4?style=flat-square&logo=googlechrome&logoColor=white)](extension/manifest.json)
 [![100% Local](https://img.shields.io/badge/data-100%25%20local-success?style=flat-square)](PRIVACY.md)
 [![Made in India](https://img.shields.io/badge/made%20in-India-FF9933?style=flat-square)](#)
 
 *WhatsApp order management • GST invoice generator • UPI QR billing • udhaar khata • product catalog & stock • payment reminders • daily hisaab*
+
+⬇️ **Add to Chrome — free:** [Chrome Web Store](https://chromewebstore.google.com/detail/ijmhacefdoggglkmmeicdimemmoejbfi)
 
 🌐 **Website:** [itspsr.github.io/dukaandost](https://itspsr.github.io/dukaandost/) · [Privacy](https://itspsr.github.io/dukaandost/privacy.html) · [Terms](https://itspsr.github.io/dukaandost/terms.html) · [Refund](https://itspsr.github.io/dukaandost/refund.html)
 
@@ -33,6 +35,14 @@ Millions of small Indian sellers — kirana stores, clothing boutiques, home bak
 Everything runs **100% locally** in your browser. No server, no account, no analytics — your customer data never leaves your computer.
 
 > **Hard rules built in:** ❌ no bulk messaging · ❌ no auto-send · ❌ no auto-reply · ❌ no contact scraping · ❌ no reading or storing message contents. Quick-reply templates only *insert* text into the compose box — the seller always presses send themselves. This keeps your WhatsApp number safe from bans.
+
+## 🆕 What's new in v0.3.0
+- **Grace mode**: free limit (20 orders/month) paar hone par bhi order hamesha save hota hai — hisaab kabhi nahi rukta; sirf Pro features (bill PDF, QR, reminders, export) gate hote hain. Cancelled orders limit me nahi ginte.
+- **Customer merge tool**: ek customer do naam se save ho gaya to Customers tab se merge karo — orders + payments ek naam par.
+- **Optional phone field** on orders (dashboard + panel), ambiguous-name safety ke liye.
+- **Bill device prefix** (jaise `A-42`) dusre counter/computer ke liye.
+- **License validate/deactivate**: roz ek baar check, 7 din offline grace, data kabhi lock nahi; device deactivate button.
+- Fixes: bill counter restore par kabhi peeche nahi, storage-full warning + save-failure alert, unsaved-number chat warning.
 
 ## ✨ Features
 
@@ -91,9 +101,11 @@ Everything runs **100% locally** in your browser. No server, no account, no anal
 
 Pro license is verified via Dodo Payments: [DukaanDost Pro checkout — ₹999/year](https://checkout.dodopayments.com/buy/pdt_0NuwBRsyLn53tMveLrZmo?quantity=1). Honest status: checkout activates once Dodo payment/website verification completes (in review as of 26 Dec 2026); until then the link may show "This link isn't available" and no payment is collected.
 
-## 🚀 Install (developer mode)
+## 🚀 Install
 
-> Chrome Web Store listing is coming soon. Until then, install in developer mode:
+**Easiest:** [Add to Chrome — free on the Chrome Web Store](https://chromewebstore.google.com/detail/ijmhacefdoggglkmmeicdimemmoejbfi)
+
+Or install from source (developer mode):
 
 1. Clone this repo: `git clone https://github.com/itspsr/dukaandost.git`
 2. Generate icons (PNGs are not committed): `python3 tools/make_icons.py`

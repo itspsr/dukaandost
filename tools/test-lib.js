@@ -47,6 +47,25 @@ assert.strictEqual(DD.isProLicense({ key: 'k', instanceId: 'i' }), true);
 assert.strictEqual(DD.DODO.businessId, 'bus_0NuuxeDCGWsfmECke8VFd');
 assert.strictEqual(DD.DODO.checkoutPro, 'https://checkout.dodopayments.com/buy/pdt_0NuwBRsyLn53tMveLrZmo?quantity=1');
 
+// DEV feedback fixes 2026-12-27
+const withCancelled = [...many.slice(0, 19),
+  { createdAt: '2026-12-10T00:00:00Z', status: 'Cancelled' },
+  { createdAt: '2026-12-10T00:00:00Z', status: 'Cancelled' }];
+assert.strictEqual(DD.countThisMonth(withCancelled, '2026-12-26'), 19, 'cancelled not counted');
+assert.strictEqual(DD.canAddOrder(withCancelled, false, '2026-12-26'), true);
+const bkFix = DD.validateBackup({ app: 'DukaanDost',
+  orders: [{ customer: 'A', item: 'x', billNo: 41 }],
+  settings: { billNext: 5 } }, 60);
+assert.strictEqual(bkFix.data.settings.billNext, 60, 'bill counter never backwards');
+const bkFix2 = DD.validateBackup({ app: 'DukaanDost',
+  orders: [{ customer: 'A', item: 'x', billNo: 41 }], settings: {} }, 1);
+assert.strictEqual(bkFix2.data.settings.billNext, 42, 'counter above max bill');
+assert.strictEqual(DD.looksLikePhone('+91 98765 43210'), true);
+assert.strictEqual(DD.looksLikePhone('Ramesh Kumar'), false);
+assert.strictEqual(DD.ambiguousCustomer(
+  [{ customer: 'Ramesh', phone: '9811111111' }, { customer: 'ramesh', phone: '9822222222' }], 'Ramesh'), true);
+assert.strictEqual(DD.ambiguousCustomer([{ customer: 'Ramesh', phone: '9811111111' }], 'Ramesh'), false);
+
 console.log('ALL UNIT TESTS PASS');
 
 /* ---- v0.2.0 ---- */
@@ -153,3 +172,59 @@ assert.ok(pdfText.includes('CGST'));
 assert.ok(pdfText.includes('%%EOF'));
 assert.ok(pdf.length > 5000, 'QR rects present, bytes=' + pdf.length);
 console.log('V0.2 UNIT TESTS PASS');
+
+// ---- v0.3.0 ----
+// grace mode: over limit flag, recording never blocked by lib contract
+assert.strictEqual(DD.overFreeLimit(many, false, '2026-12-26'), true, '20 = over free limit');
+assert.strictEqual(DD.overFreeLimit(many.slice(0, 19), false, '2026-12-26'), false);
+assert.strictEqual(DD.overFreeLimit(many, true, '2026-12-26'), false, 'pro never over');
+assert.strictEqual(DD.overFreeLimit(withCancelled, false, '2026-12-26'), false, 'cancelled excluded');
+// phone normalize
+assert.strictEqual(DD.normalizePhone('+91 98765-43210'), '9876543210');
+assert.strictEqual(DD.normalizePhone(''), '');
+assert.strictEqual(DD.normalizePhone('123'), '123');
+// merge customers
+const mState = {
+  orders: [
+    { id: '1', customer: '9876543210', phone: '9876543210', item: 'Saree', amount: 850, status: 'Pending', createdAt: '2026-12-20T00:00:00Z' },
+    { id: '2', customer: 'Ramesh', item: 'Kurti', amount: 700, status: 'Pending', createdAt: '2026-12-21T00:00:00Z' },
+    { id: '3', customer: 'ramesh', item: 'Dupatta', amount: 350, status: 'Paid', createdAt: '2026-12-22T00:00:00Z' },
+    { id: '4', customer: 'Sunita', item: 'Tee', amount: 333, status: 'Paid', createdAt: '2026-12-22T00:00:00Z' },
+  ],
+  payments: [
+    { id: 'p1', orderId: '1', customer: '9876543210', amount: 300 },
+    { id: 'p2', orderId: '2', customer: 'Ramesh', amount: 700 },
+  ],
+};
+const merged = DD.mergeCustomers(mState, '9876543210', 'Ramesh');
+assert.strictEqual(merged.movedOrders, 1);
+assert.strictEqual(merged.movedPayments, 1);
+assert.strictEqual(merged.orders[0].customer, 'Ramesh');
+assert.strictEqual(merged.orders[1].phone, '9876543210', 'phone carried to target');
+assert.strictEqual(merged.orders[3].customer, 'Sunita', 'others untouched');
+assert.strictEqual(mState.orders[0].customer, '9876543210', 'pure: input unchanged');
+assert.strictEqual(DD.mergeCustomers(mState, 'Ramesh', 'ramesh').movedOrders, 0, 'same name no-op');
+assert.strictEqual(DD.mergeCustomers(mState, '', 'Ramesh').movedOrders, 0);
+const custAfter = DD.customers(merged.orders, merged.payments);
+assert.deepStrictEqual(custAfter.find((c) => c.name === 'Ramesh').phones, ['9876543210']);
+// bill prefix
+assert.strictEqual(DD.billLabel('A-', 42), 'A-42');
+assert.strictEqual(DD.billLabel('', 7), '7');
+assert.strictEqual(DD.billLabel('A B!', 7), 'AB7', 'prefix sanitized');
+const pdf2 = DD.buildInvoicePdf({ shopName: 'S', billNo: 42, billPrefix: 'A-',
+  date: '2026-12-27', customer: 'Ramesh', items: [{ name: 'Saree', qty: 1, rate: 850 }],
+  total: 850, gstRate: 0, paid: 0, balance: 850 });
+assert.ok(Buffer.from(pdf2).toString('latin1').includes('Bill No: A-42'), 'prefix on bill PDF');
+// license helpers
+const lic = { key: 'K', instanceId: 'i1', lastValidated: 1000000 };
+assert.strictEqual(DD.isProActive(lic), true);
+assert.strictEqual(DD.isProActive({ ...lic, stale: true }), false);
+assert.strictEqual(DD.shouldValidateLicense(lic, 1000000 + 25 * 3600 * 1000), true);
+assert.strictEqual(DD.shouldValidateLicense(lic, 1000000 + 3600 * 1000), false, 'throttled daily');
+assert.strictEqual(DD.shouldValidateLicense(null, Date.now()), false);
+assert.strictEqual(DD.licenseDecision(lic, 1000000, 'valid'), 'keep');
+assert.strictEqual(DD.licenseDecision(lic, 1000000, 'invalid'), 'clear');
+assert.strictEqual(DD.licenseDecision(lic, 1000000 + 3 * 86400000, 'offline'), 'grace');
+assert.strictEqual(DD.licenseDecision(lic, 1000000 + 8 * 86400000, 'offline'), 'stale');
+assert.strictEqual(DD.licenseDecision(null, 0, 'valid'), 'none');
+console.log('V0.3 UNIT TESTS PASS');
