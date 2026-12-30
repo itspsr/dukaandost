@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://itspsr.github.io/dukaandost/sitemap.xml

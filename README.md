@@ -109,7 +109,7 @@ Everything runs **100% locally** in your browser. No server, no account, no anal
 | Automatic daily reminder notification | — | ✅ |
 | CSV / print export | — | ✅ |
 
-Pro license is verified via Dodo Payments: [DukaanDost Pro checkout — ₹999/year](https://checkout.dodopayments.com/buy/pdt_0NuwBRsyLn53tMveLrZmo?quantity=1). Checkout is live — pay by UPI/card and the license key arrives by email.
+Pro license is verified via Dodo Payments: [DukaanDost Pro checkout — ₹999/year](https://checkout.dodopayments.com/buy/pdt_0NuwBRsyLn53tMveLrZmo?quantity=1). Checkout is live — pay by UPI/card via Dodo Payments (merchant name on checkout: **FormReadyIndia**) and the license key arrives by email.
 
 ## 🚀 Install
 
@@ -166,7 +166,7 @@ Yes — order book, khata, catalog (10 products), dashboard and backup are free.
 ## 🗺️ Roadmap
 
 - [ ] Chrome Web Store launch
-- [ ] Dodo Payments Pro checkout live
+- [x] Dodo Payments Pro checkout live (UPI/card, license key by email)
 - [ ] Profit report + top product / top customer charts
 - [ ] GST summary export for CA / Tally
 - [ ] Catalog PDF / price-list sharing
