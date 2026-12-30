@@ -1,6 +1,6 @@
 'use strict';
 /* DukaanDost shared logic — pure functions + storage helpers. No network except
-   optional Dodo license check (Pro checkout pending payment verification).
+   optional Dodo license check (Pro checkout live via Dodo Payments).
    v0.2.0: bill/invoice PDF, UPI QR+paylink, product catalog+stock,
    udhaar khata (partial payments ledger), backup/restore. All local.
    v0.3.0: grace mode (orders always record), customer merge, optional
@@ -17,7 +17,7 @@ const DD = (() => {
   const PAYMENTS = ['COD', 'UPI', 'Paid'];
   const GST_RATES = [0, 5, 12, 18, 28];
   // Dodo DukaanDost Pro ₹999/year (product pdt_0NuwBRsyLn53tMveLrZmo, license key, 2 activations).
-  // Checkout activates once Dodo payment/website verification completes (in review 2026-12-26).
+  // Pro checkout live via Dodo Payments (approved 2026-12-30).
   const DODO = { apiBase: 'https://live.dodopayments.com', businessId: 'bus_0NuuxeDCGWsfmECke8VFd', checkoutPro: 'https://checkout.dodopayments.com/buy/pdt_0NuwBRsyLn53tMveLrZmo?quantity=1' };
 
   const DEFAULT_TEMPLATES = [

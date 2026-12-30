@@ -573,10 +573,10 @@ async function init() {
 
   $('buyPro').onclick = () => {
     if (!DD.DODO.checkoutPro) {
-      $('licenseMsg').textContent = 'Checkout launching soon — abhi Free plan chal raha hai.';
+      $('licenseMsg').textContent = 'Checkout abhi available nahi hai — abhi Free plan chal raha hai.';
       return;
     }
-    $('licenseMsg').textContent = 'Payment verification chal raha hai — checkout jald live hoga. Agar page par "link isn\'t available" dikhe to kuch din baad try karein.';
+    $('licenseMsg').textContent = 'Checkout page khul raha hai — UPI/card se pay karo, license key email par aayegi.';
     window.open(DD.DODO.checkoutPro, '_blank');
   };
   async function dodoPost(path, body) {
@@ -591,7 +591,7 @@ async function init() {
     const key = $('licenseKey').value.trim();
     if (!key) { $('licenseMsg').textContent = 'License key daaliye.'; return; }
     if (!DD.DODO.businessId) {
-      $('licenseMsg').textContent = 'Checkout launching soon — license activation abhi chalu nahi hai.';
+      $('licenseMsg').textContent = 'License activation abhi available nahi hai.';
       return;
     }
     $('licenseMsg').textContent = 'Check ho raha hai…';
