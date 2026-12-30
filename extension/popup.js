@@ -2,6 +2,13 @@
 (async () => {
   const { orders, payments, products, settings } = await DD.loadState();
   const t = DD.totals(orders, DD.todayISO(), payments);
+  const dueNow = DD.dueList(orders, payments, DD.todayISO(), settings.reminderDays)
+    .filter((c) => c.state !== 'upcoming');
+  if (dueNow.length) {
+    const el = document.getElementById('dueNow');
+    el.hidden = false;
+    el.textContent = `💸 Paisa Vasool: ${dueNow.length} customer ka udhaar due hai (${DD.formatINR(dueNow.reduce((sum, c) => sum + c.pending, 0))})`;
+  }
   const low = DD.lowStock(products, settings.lowStockThreshold);
   if (low.length) {
     const el = document.getElementById('lowStock');

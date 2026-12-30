@@ -2,12 +2,13 @@
 <html lang="hi"><head><meta charset="utf-8">
 <title>DukaanDost</title><link rel="stylesheet" href="popup.css"></head>
 <body>
-<header><img src="icons/icon48.png" alt=""><div><strong>DukaanDost</strong><small id="shopName">Meri Dukaan</small></div></header>
+<header><img src="icons/icon48.png" alt=""><div><strong>DukaanDost</strong><small id="shopName">Meri Dukaan</small><small> · v0.4.0</small></div></header>
 <section class="cards">
   <div class="card"><span>Aaj ki sale</span><strong id="todaySale">₹0</strong></div>
   <div class="card warn"><span>Udhaar baki</span><strong id="pending">₹0</strong><small id="pendingCount"></small></div>
   <div class="card"><span>Aaj delivery</span><strong id="deliveries">0</strong></div>
 </section>
+<div id="dueNow" class="lowstock" hidden></div>
 <div id="lowStock" class="lowstock" hidden></div>
 <button id="openDash" class="primary">📒 Dashboard / Hisaab kholo</button>
 <button id="openWa">💬 WhatsApp Web kholo</button>

@@ -39,6 +39,10 @@ function qrModules(text) {
   return Array.from({ length: n }, (_, r) =>
     Array.from({ length: n }, (_, c) => qr.isDark(r, c)));
 }
+async function copyText(text, msgEl) {
+  try { await navigator.clipboard.writeText(text); if (msgEl) msgEl.textContent = '✅ Copy ho gaya — jahan chaho paste karke bhej do.'; return true; }
+  catch (e) { if (msgEl) msgEl.textContent = text; return false; }
+}
 function openModal(html) { $('modalBody').innerHTML = html; $('modal').hidden = false; }
 function closeModal() { $('modal').hidden = true; $('modalBody').innerHTML = ''; }
 
@@ -74,8 +78,23 @@ function render() {
   if (low.length) {
     $('lowStockBanner').textContent = `⚠️ Low stock: ${low.map((p) => `${p.name} (${p.stock} bache)`).join(', ')}`;
   }
+  renderDaily();
+  const due = DD.dueList(state.orders, state.payments, DD.todayISO(), state.settings.reminderDays);
+  const overdue = due.filter((c) => c.state !== 'upcoming');
+  if (overdue.length) {
+    $('cPendingN').textContent += ` · 💸 ${overdue.length} customer ka udhaar due/overdue hai (Paisa Vasool tab)`;
+  }
   renderOrders(); renderPending(); renderKhata(); renderCatalog();
   renderCustomers(); renderTemplates(); renderSettings();
+}
+function renderDaily() {
+  const d = DD.dailySummary(state.orders, state.payments, DD.todayISO());
+  $('dOrders').textContent = d.ordersToday;
+  $('dSales').textContent = DD.formatINR(d.salesToday);
+  $('dCash').textContent = DD.formatINR(d.cashToday);
+  $('dUpi').textContent = DD.formatINR(d.upiToday);
+  $('dUdhaar').textContent = DD.formatINR(d.udhaarToday);
+  $('dTop').textContent = d.topItem ? `${d.topItem.item} (${d.topItem.qty})` : '—';
 }
 function statusSelect(o) {
   return `<select data-status="${o.id}">` + DD.STATUSES.map((s) =>
@@ -95,6 +114,7 @@ function orderRow(o) {
       <button data-bill="${o.id}" title="Bill PDF (Pro)">🧾 Bill</button>
       <button data-qr="${o.id}" title="UPI QR dikhao (Pro)">📲 QR</button>
       <button data-pay="${o.id}" title="Payment add karo (khata)">💰 Payment</button>
+      <button data-repeat="${o.id}" title="Ye order dobara (ek tap)">🔁 Repeat</button>
       <button class="del" data-del="${o.id}" title="Hatao">🗑</button>
     </div></td></tr>`;
 }
@@ -116,12 +136,45 @@ function renderOrders() {
   bindOrderActions();
 }
 function renderPending() {
-  const rows = DD.pendingOrders(state.orders, DD.todayISO(), state.payments);
+  const today = DD.todayISO();
+  $('dueDaysNote').textContent = state.settings.reminderDays || 2;
+  const due = DD.dueList(state.orders, state.payments, today, state.settings.reminderDays);
+  $('dueTable').querySelector('tbody').innerHTML = due.map((c) => {
+    const halat = c.state === 'overdue'
+      ? `<span class="low">🔴 ${c.daysOverdue} din overdue</span>`
+      : c.state === 'due-today' ? '🟠 Aaj due hai' : '🟢 Abhi samay hai';
+    return `<tr><td><b>${esc(c.name)}</b><br><small>${c.orders} order</small></td>
+      <td><span class="low">${DD.formatINR(c.pending)}</span></td>
+      <td>${esc(c.dueDate || '—')}</td><td>${halat}</td>
+      <td><button data-reminder="${esc(c.name)}">📋 Reminder copy karo</button></td></tr>`;
+  }).join('');
+  document.querySelectorAll('[data-reminder]').forEach((b) => b.onclick = () => {
+    const c = due.find((x) => x.name === b.dataset.reminder);
+    if (!c) return;
+    const tpl = state.templates.find((t) => t.id === 't-reminder') || state.templates[0];
+    const paylink = DD.buildUpiLink({ upi: state.settings.upi, shopName: state.settings.shopName,
+      amount: c.pending, note: `Udhaar ${state.settings.shopName}` });
+    const text = DD.renderTemplate(tpl ? tpl.text : '', {
+      name: c.name, shop: state.settings.shopName, amount: c.pending,
+      due: c.dueDate || '{due}', item: c.items[0] || '', upi: state.settings.upi || '{upi}',
+      paylink: paylink || '{paylink}' });
+    copyText(text, $('dueMsg'));
+  });
+  const rows = DD.pendingOrders(state.orders, today, state.payments);
   $('pendingTable').querySelector('tbody').innerHTML = rows.map((o) => `<tr>
     <td><b>${esc(o.customer)}</b></td><td>${esc(o.item)}</td>
     <td>${DD.formatINR(o.amount)}</td><td><span class="low">${DD.formatINR(o.balance)}</span></td>
-    <td>${o.daysPending} din</td><td>${statusSelect(o)}</td></tr>`).join('');
+    <td>${o.daysPending} din</td>
+    <td><input type="date" data-due="${o.id}" value="${esc(o.dueDate || '')}"></td>
+    <td>${statusSelect(o)}</td></tr>`).join('');
   $('emptyPending').hidden = rows.length > 0;
+  document.querySelectorAll('[data-due]').forEach((inp) => inp.onchange = async () => {
+    const o = state.orders.find((x) => x.id === inp.dataset.due);
+    if (!o) return;
+    o.dueDate = inp.value || '';
+    await save(); render();
+    $('dueMsg').textContent = inp.value ? `✅ Due date ${inp.value} set ho gayi.` : 'Due date hata di.';
+  });
   bindOrderActions();
 }
 function renderKhata() {
@@ -157,13 +210,20 @@ function renderCatalog() {
   const thr = Number(state.settings.lowStockThreshold) || 5;
   $('productsTable').querySelector('tbody').innerHTML = state.products.map((p) => {
     const hasStock = p.stock !== null && p.stock !== undefined && p.stock !== '';
-    const low = hasStock && Number(p.stock) <= thr;
+    const pThr = p.lowStock !== null && p.lowStock !== undefined && p.lowStock !== '' ? Number(p.lowStock) : thr;
+    const low = hasStock && Number(p.stock) <= pThr;
     return `<tr><td><b>${esc(p.name)}</b>${p.demo ? ' <small>(demo)</small>' : ''}</td>
       <td>${DD.formatINR(p.price)}${p.unit ? ` <small>/ ${esc(p.unit)}</small>` : ''}</td>
       <td>${hasStock ? `<span class="${low ? 'low' : ''}">${p.stock}${low ? ' ⚠️ kam hai' : ''}</span>` : '—'}</td>
+      <td>${p.lowStock !== null && p.lowStock !== undefined && p.lowStock !== '' ? p.lowStock : thr + ' (default)'}</td>
       <td><button class="del" data-del-product="${p.id}" title="Hatao">🗑</button></td></tr>`;
   }).join('');
   $('emptyProducts').hidden = state.products.length > 0;
+  const lowList = DD.lowStockList(state.products, thr);
+  $('kharidList').innerHTML = lowList.length ? lowList.map((p) =>
+    `<div class="tpl"><b>${esc(p.name)}</b> — stock ${p.stock}${p.unit ? ' ' + esc(p.unit) : ''} bacha hai.
+     Mangana hai: <input type="number" min="1" step="any" value="${p.suggestedQty}" data-kharid-qty="${p.id}" style="width:80px;display:inline-block"> ${esc(p.unit || '')}</div>`).join('')
+    : '<p class="empty">Sab stock theek hai ✅</p>';
   document.querySelectorAll('[data-del-product]').forEach((b) => b.onclick = async () => {
     state.products = state.products.filter((x) => x.id !== b.dataset.delProduct);
     await save(); render();
@@ -175,7 +235,12 @@ function renderCustomers() {
     <td><b>${esc(c.name)}</b></td><td>${esc((c.phones || []).join(', ') || '—')}</td><td>${c.orders}</td><td>${DD.formatINR(c.total)}</td>
     <td>${DD.formatINR(c.paid)}</td>
     <td>${c.pending ? `<span class="low">${DD.formatINR(c.pending)}</span>` : '—'}</td>
-    <td>${(c.lastAt || '').slice(0, 10)}</td></tr>`).join('');
+    <td>${(c.lastAt || '').slice(0, 10)}</td>
+    <td><button data-repeat-customer="${esc(c.name)}" title="Aakhri order dobara">🔁 Repeat</button></td></tr>`).join('');
+  document.querySelectorAll('[data-repeat-customer]').forEach((b) => b.onclick = () => {
+    const last = DD.lastOrderFor(state.orders, b.dataset.repeatCustomer);
+    if (last) fillRepeatForm(last);
+  });
   $('emptyCustomers').hidden = rows.length > 0;
   for (const [id, label] of [['mergeFrom', 'Purana naam chuno…'], ['mergeTo', 'Sahi naam chuno…']]) {
     const sel = $(id); if (!sel) continue;
@@ -304,6 +369,27 @@ function paymentModal(orderId) {
       : '✅ Poora payment mil gaya. Hisaab clear!';
   };
 }
+function fillRepeatForm(order) {
+  const d = DD.repeatOrderDraft(order);
+  if (!d) return;
+  switchTab('orders');
+  $('aCustomer').value = d.customer; $('aPhone').value = d.phone;
+  $('aItem').value = d.item; $('aQty').value = d.qty; $('aRate').value = d.rate;
+  $('aPayment').value = d.payment; $('aNote').value = d.note;
+  $('aProduct').value = d.productId || '';
+  $('aDelivery').value = ''; $('aDue').value = '';
+  updateRateHint();
+  $('orderMsg').textContent = `🔁 ${d.customer} ka pichla order bhar diya (${d.item} × ${d.qty} @ ${DD.formatINR(d.rate)}). Check karke "+ Order add karo" dabao.`;
+  $('aItem').focus();
+}
+function updateRateHint() {
+  const customer = $('aCustomer').value.trim(), item = $('aItem').value.trim();
+  const last = DD.lastRateFor(state.orders, customer, item);
+  $('aRateHint').textContent = last
+    ? `💡 Pichla rate: ${customer} ko ${item} ${DD.formatINR(last.rate)} par diya tha (${last.date}). Rate badalna hai to upar badal do.`
+    : '';
+  return last;
+}
 function bindOrderActions() {
   document.querySelectorAll('[data-status]').forEach((sel) => {
     sel.onchange = async () => {
@@ -331,6 +417,10 @@ function bindOrderActions() {
   document.querySelectorAll('[data-bill]').forEach((b) => b.onclick = () => makeBill(b.dataset.bill));
   document.querySelectorAll('[data-qr]').forEach((b) => b.onclick = () => showQr(b.dataset.qr));
   document.querySelectorAll('[data-pay]').forEach((b) => b.onclick = () => paymentModal(b.dataset.pay));
+  document.querySelectorAll('[data-repeat]').forEach((b) => b.onclick = () => {
+    const o = state.orders.find((x) => x.id === b.dataset.repeat);
+    if (o) fillRepeatForm(o);
+  });
 }
 
 async function doBackup() {
@@ -352,13 +442,26 @@ async function init() {
   $('khataCustomer').onchange = renderKhata;
   $('modalClose').onclick = closeModal;
   $('modal').onclick = (e) => { if (e.target === $('modal')) closeModal(); };
+  $('copyDaily').onclick = () => copyText(
+    DD.dailySummaryText(DD.dailySummary(state.orders, state.payments, DD.todayISO()), state.settings.shopName),
+    $('dailyMsg'));
+  $('copyKharid').onclick = () => {
+    const overrides = {};
+    document.querySelectorAll('[data-kharid-qty]').forEach((i) => { overrides[i.dataset.kharidQty] = Number(i.value); });
+    copyText(DD.purchaseListText(
+      DD.lowStockList(state.products, state.settings.lowStockThreshold),
+      state.settings.shopName, overrides), $('kharidMsg'));
+  };
+  for (const id of ['aCustomer', 'aItem']) $(id).addEventListener('input', updateRateHint);
   $('bannerBackup').onclick = () => { switchTab('settings'); doBackup(); };
 
   $('aProduct').onchange = () => {
     const p = state.products.find((x) => x.id === $('aProduct').value);
     if (!p) return;
     $('aItem').value = p.name;
-    $('aRate').value = p.price;
+    const last = DD.lastRateFor(state.orders, $('aCustomer').value.trim(), p.name);
+    $('aRate').value = last ? last.rate : p.price;
+    updateRateHint();
   };
   $('addForm').onsubmit = async (e) => {
     e.preventDefault();
@@ -373,20 +476,20 @@ async function init() {
       item: $('aItem').value.trim(),
       qty, rate, amount: Math.round(qty * rate * 100) / 100, payment,
       status: payment === 'Paid' ? 'Paid' : 'Pending',
-      deliveryDate: $('aDelivery').value || '', note: $('aNote').value.trim(),
+      deliveryDate: $('aDelivery').value || '', dueDate: $('aDue').value || '', note: $('aNote').value.trim(),
       productId, createdAt: new Date().toISOString(),
     };
     state.orders.push(order);
     if (productId) state.products = DD.decrementStock(state.products, productId, qty);
     if (payment === 'Paid') {
       state.payments.push({ id: DD.uid(), orderId: order.id, customer: order.customer,
-        amount: order.amount, mode: 'UPI', date: DD.todayISO(), note: 'Order ke saath payment' });
+        amount: order.amount, mode: $('aPaidMode').value, date: DD.todayISO(), note: 'Order ke saath payment' });
     }
     await save();
     $('orderMsg').textContent = DD.overFreeLimit(state.orders, pro())
       ? `✅ Order save ho gaya. Free limit (${DD.FREE_ORDERS_PER_MONTH}/mahina) paar hai — order hamesha save honge, Bill/QR/export Pro me milenge.`
       : '✅ Order add ho gaya.';
-    e.target.reset(); $('aQty').value = 1; render();
+    e.target.reset(); $('aQty').value = 1; $('aRateHint').textContent = ''; render();
   };
 
   $('productForm').onsubmit = async (e) => {
@@ -401,6 +504,7 @@ async function init() {
       price: Number($('pPrice').value) || 0,
       stock: stockVal === '' ? null : Number(stockVal),
       unit: $('pUnit').value.trim(),
+      lowStock: $('pLowStock').value === '' ? null : Number($('pLowStock').value),
     });
     await save();
     $('productMsg').textContent = '✅ Product catalog me add ho gaya.';
@@ -548,7 +652,7 @@ async function init() {
       { name: 'T-shirt', price: 333, stock: null, unit: 'piece' },
     ].map((p) => ({ ...p, id: DD.uid(), demo: true }));
     const demo = [
-      { customer: 'Ramesh Gupta', item: 'Neeli saree', qty: 1, rate: 850, amount: 850, payment: 'COD', status: 'Partial', deliveryDate: DD.todayISO(), note: 'Demo', createdAt: daysAgo(4) },
+      { customer: 'Ramesh Gupta', item: 'Neeli saree', qty: 1, rate: 850, amount: 850, payment: 'COD', status: 'Partial', deliveryDate: DD.todayISO(), dueDate: DD.todayISO(daysAgoDate(1)), note: 'Demo', createdAt: daysAgo(4) },
       { customer: 'Sunita Devi', item: 'Kurti set', qty: 2, rate: 700, amount: 1400, payment: 'Paid', status: 'Paid', deliveryDate: '', note: 'Demo', createdAt: daysAgo(1) },
       { customer: 'Ramesh Gupta', item: 'Dupatta', qty: 1, rate: 350, amount: 350, payment: 'COD', status: 'Delivered', deliveryDate: '', note: 'Demo', createdAt: daysAgo(6) },
       { customer: 'Aman Khan', item: 'T-shirt', qty: 3, rate: 333, amount: 999, payment: 'UPI', status: 'New', deliveryDate: DD.todayISO(), note: 'Demo', createdAt: iso(today) },

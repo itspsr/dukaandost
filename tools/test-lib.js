@@ -228,3 +228,106 @@ assert.strictEqual(DD.licenseDecision(lic, 1000000 + 3 * 86400000, 'offline'), '
 assert.strictEqual(DD.licenseDecision(lic, 1000000 + 8 * 86400000, 'offline'), 'stale');
 assert.strictEqual(DD.licenseDecision(null, 0, 'valid'), 'none');
 console.log('V0.3 UNIT TESTS PASS');
+
+/* ---- v0.4.0 Top 5 ---- */
+// 1. Paisa Vasool due list
+assert.strictEqual(DD.addDays('2026-12-30', 2), '2027-01-01');
+assert.strictEqual(DD.orderDueDate({ createdAt: '2026-12-20T10:00:00Z' }, 2), '2026-12-22', 'default due = order+reminderDays');
+assert.strictEqual(DD.orderDueDate({ createdAt: '2026-12-20T10:00:00Z', dueDate: '2026-12-25' }, 2), '2026-12-25', 'explicit due wins');
+assert.strictEqual(DD.normalizeOrder({ amount: 10, dueDate: 'garbage' }).dueDate, '', 'bad dueDate dropped');
+const dueOrders = [
+  { id: 'd1', customer: 'Ramesh', item: 'Saree', qty: 1, rate: 850, amount: 850, status: 'Partial', createdAt: '2026-12-20T10:00:00Z', dueDate: '2026-12-25' },
+  { id: 'd2', customer: 'Ramesh', item: 'Dupatta', qty: 1, rate: 350, amount: 350, status: 'Pending', createdAt: '2026-12-28T10:00:00Z', dueDate: '2026-12-30' },
+  { id: 'd3', customer: 'Sunita', item: 'Kurti', qty: 1, rate: 700, amount: 700, status: 'Pending', createdAt: '2026-12-29T10:00:00Z', dueDate: '2027-01-05' },
+  { id: 'd4', customer: 'Aman', item: 'Tee', qty: 1, rate: 999, amount: 999, status: 'Cancelled', createdAt: '2026-12-01T10:00:00Z', dueDate: '2026-12-02' },
+  { id: 'd5', customer: 'Meena', item: 'Suit', qty: 1, rate: 500, amount: 500, payment: 'Paid', status: 'Paid', createdAt: '2026-12-01T10:00:00Z' },
+];
+const duePays = [{ id: 'dp1', orderId: 'd1', customer: 'Ramesh', amount: 300, mode: 'UPI', date: '2026-12-24' }];
+const dl = DD.dueList(dueOrders, duePays, '2026-12-30', 2);
+assert.strictEqual(dl.length, 2, 'cancelled/paid excluded');
+assert.strictEqual(dl[0].name, 'Ramesh', 'overdue first');
+assert.strictEqual(dl[0].pending, 900, '550+350 grouped');
+assert.strictEqual(dl[0].dueDate, '2026-12-25', 'earliest due');
+assert.strictEqual(dl[0].state, 'overdue');
+assert.strictEqual(dl[0].daysOverdue, 5);
+assert.strictEqual(dl[1].state, 'upcoming');
+assert.strictEqual(DD.dueList(dueOrders, duePays, '2026-12-25', 2)[0].state, 'due-today');
+assert.ok(DD.renderTemplate(DD.DEFAULT_TEMPLATES.find((t) => t.id === 't-reminder').text,
+  { name: 'Ramesh', amount: 900, due: '2026-12-25', paylink: 'upi://x' }).includes('₹900'));
+assert.ok(DD.renderTemplate(DD.DEFAULT_TEMPLATES.find((t) => t.id === 't-reminder').text,
+  { name: 'Ramesh', amount: 900, due: '2026-12-25', paylink: 'upi://x' }).includes('2026-12-25'));
+
+// 2. Ek-tap repeat order
+const draft = DD.repeatOrderDraft({ id: 'x', customer: 'Ramesh', phone: '9876543210', item: 'Saree', qty: 2, rate: 850, amount: 1700, payment: 'Paid', status: 'Paid', billNo: 9, createdAt: '2026-12-20T10:00:00Z', deliveryDate: '2026-12-22', productId: 'p1' });
+assert.strictEqual(draft.amount, 1700);
+assert.strictEqual(draft.payment, 'COD', 'repeat starts unpaid');
+assert.strictEqual(draft.status, 'Pending');
+assert.ok(!('id' in draft) && !('billNo' in draft) && !('createdAt' in draft), 'no id/bill carried');
+assert.strictEqual(draft.deliveryDate, '');
+assert.strictEqual(DD.repeatOrderDraft(null), null);
+assert.strictEqual(DD.lastOrderFor(dueOrders, 'ramesh').id, 'd2');
+assert.strictEqual(DD.lastOrderFor(dueOrders, 'Nobody'), null);
+
+// 3. Din ka hisaab
+const dayOrders = [
+  { id: 'a1', customer: 'Ramesh', item: 'Saree', qty: 2, rate: 850, amount: 1700, status: 'Partial', createdAt: '2026-12-30T09:00:00Z' },
+  { id: 'a2', customer: 'Sunita', item: 'Kurti', qty: 1, rate: 700, amount: 700, status: 'Pending', createdAt: '2026-12-30T10:00:00Z' },
+  { id: 'a3', customer: 'Aman', item: 'Saree', qty: 1, rate: 800, amount: 800, status: 'Cancelled', createdAt: '2026-12-30T11:00:00Z' },
+  { id: 'a4', customer: 'Meena', item: 'Suit', qty: 1, rate: 500, amount: 500, payment: 'Paid', status: 'Paid', createdAt: '2026-12-30T12:00:00Z' },
+  { id: 'a5', customer: 'Old', item: 'Dupatta', qty: 1, rate: 350, amount: 350, status: 'Pending', createdAt: '2026-12-20T10:00:00Z' },
+];
+const dayPays = [
+  { id: 'q1', orderId: 'a1', amount: 1000, mode: 'Cash', date: '2026-12-30' },
+  { id: 'q2', orderId: 'a1', amount: 200, mode: 'UPI', date: '2026-12-30' },
+  { id: 'q3', orderId: 'a5', amount: 350, mode: 'UPI', date: '2026-12-29' },
+];
+const ds = DD.dailySummary(dayOrders, dayPays, '2026-12-30');
+assert.strictEqual(ds.ordersToday, 3, 'cancelled excluded');
+assert.strictEqual(ds.salesToday, 2900);
+assert.strictEqual(ds.cashToday, 1000);
+assert.strictEqual(ds.upiToday, 700, '200 ledger + 500 legacy Paid assumed UPI');
+assert.strictEqual(ds.assumedUpi, 500);
+assert.strictEqual(ds.udhaarToday, 1200, '500 (a1) + 700 (a2)');
+assert.strictEqual(ds.pendingTotal, 1200, 'a5 settled by ledger');
+assert.strictEqual(ds.topItem.item, 'Saree');
+assert.strictEqual(ds.topItem.qty, 2);
+const dsText = DD.dailySummaryText(ds, 'Sharma Store');
+assert.ok(dsText.includes('Sharma Store') && dsText.includes('₹2,900') && dsText.includes('Saree'));
+assert.strictEqual(DD.dailySummary([], [], '2026-12-30').topItem, null);
+
+// 4. Customer-wise last rate
+const rateOrders = [
+  { customer: 'Ramesh', item: 'Saree', qty: 1, rate: 850, amount: 850, status: 'Paid', createdAt: '2026-12-10T10:00:00Z' },
+  { customer: 'Ramesh', item: 'saree', qty: 1, rate: 800, amount: 800, status: 'Paid', createdAt: '2026-12-20T10:00:00Z' },
+  { customer: 'Sunita', item: 'Saree', qty: 1, rate: 950, amount: 950, status: 'Paid', createdAt: '2026-12-25T10:00:00Z' },
+  { customer: 'Ramesh', item: 'Saree', qty: 1, rate: 1, amount: 1, status: 'Cancelled', createdAt: '2026-12-28T10:00:00Z' },
+];
+assert.strictEqual(DD.lastRateFor(rateOrders, 'ramesh', 'Saree').rate, 800, 'latest non-cancelled, case-insensitive');
+assert.strictEqual(DD.lastRateFor(rateOrders, 'Ramesh', 'Kurti'), null);
+assert.strictEqual(DD.lastRateFor(rateOrders, '', 'Saree'), null);
+
+// 5. Low stock + kharid list (per-product threshold)
+const stockProds = [
+  { id: 's1', name: 'Atta', price: 450, stock: 2, unit: 'packet' },
+  { id: 's2', name: 'Cheeni', price: 45, stock: 8, unit: 'kg', lowStock: 10 },
+  { id: 's3', name: 'Chawal', price: 60, stock: 50, unit: 'kg' },
+  { id: 's4', name: 'Namak', price: 20, stock: null },
+];
+const low = DD.lowStockList(stockProds, 5);
+assert.deepStrictEqual(low.map((p) => p.id), ['s1', 's2'], 'per-product threshold honoured, null stock skipped');
+assert.strictEqual(low[0].suggestedQty, 8, 'refill to 2x threshold: 10-2');
+assert.strictEqual(low[1].suggestedQty, 12, '20-8');
+assert.deepStrictEqual(DD.lowStock(stockProds, 5).map((p) => p.id), ['s1', 's2']);
+const kharid = DD.purchaseListText(low, 'Sharma Store', { s1: 20 });
+assert.ok(kharid.includes('Atta — 20 packet'), 'override qty used');
+assert.ok(kharid.includes('Cheeni — 12 kg'));
+assert.ok(DD.purchaseListText([], 'X').includes('Sab stock theek hai'));
+
+// migration safety: old backup (no dueDate/lowStock) restores unchanged
+const oldBk = DD.validateBackup({ app: 'DukaanDost',
+  orders: [{ customer: 'Ramesh', item: 'Saree', amount: 850, status: 'Pending', createdAt: '2026-12-20T10:00:00Z' }],
+  products: [{ id: 'p', name: 'Atta', price: 450, stock: 2 }], settings: { billNext: 3 } }, 3);
+assert.strictEqual(oldBk.ok, true);
+assert.strictEqual(oldBk.data.orders[0].dueDate, '');
+assert.strictEqual(DD.dueList(oldBk.data.orders, [], '2026-12-30', 2)[0].state, 'overdue', 'old orders get computed due');
+console.log('V0.4 UNIT TESTS PASS');

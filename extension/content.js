@@ -91,10 +91,19 @@
       <div class="row"><div><label>Qty</label><input id="dd-f-qty" type="number" min="1" step="any" value="1"></div>
       <div><label>Rate ₹</label><input id="dd-f-amount" type="number" min="0" placeholder="850"></div></div>
       <label>Payment</label><select id="dd-f-payment"><option>COD</option><option>UPI</option><option>Paid</option></select>
+      <label>Paid hai to paisa kaise mila?</label><select id="dd-f-paidmode"><option>UPI</option><option>Cash</option></select>
       <label>Delivery date</label><input id="dd-f-delivery" type="date">
+      <label>Udhaar due date (optional)</label><input id="dd-f-due" type="date">
+      <div class="msg" id="dd-rate-hint"></div>
       <label>Note (optional)</label><input id="dd-f-note" placeholder="Address / size / rang">
       <button class="act" id="dd-add">Order save karo</button>
       <div class="msg" id="dd-msg"></div>
+    </div>
+    <div class="card"><h3>💸 Paisa Vasool + 🔁 Repeat</h3>
+      <div id="dd-due"></div>
+      <button class="tpl" id="dd-reminder">💸 Udhaar reminder type karo (send aap dabayenge)</button>
+      <button class="tpl" id="dd-repeat">🔁 Pichla order dobara bharo</button>
+      <div class="msg" id="dd-due-msg"></div>
     </div>
     <div class="card"><h3>Quick reply — click = type hoga, send aap dabayenge</h3>
       <div id="dd-templates"></div>
@@ -120,6 +129,7 @@
     if (!name) {
       box.innerHTML = '<b>Chat kholo</b> — customer yahan dikhega';
       list.innerHTML = '';
+      $('dd-due').innerHTML = '';
       return;
     }
     const mine = (state.orders || []).filter((o) =>
@@ -134,6 +144,11 @@
       (pending ? ` · <span class="pending">${DD.formatINR(pending)} udhaar baki</span>` : ' · hisaab clear ✅');
     list.innerHTML = warn + withBal.slice(-4).reverse().map((o) =>
       `<div class="order">${escapeHtml(o.item)} — ${DD.formatINR(o.amount)}${o.balance > 0 ? ` · baki ${DD.formatINR(o.balance)}` : ''} · ${o.status} · ${(o.createdAt || '').slice(0, 10)}</div>`).join('');
+    const dueEntry = DD.dueList(state.orders, state.payments, DD.todayISO(), state.settings.reminderDays)
+      .find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase());
+    $('dd-due').innerHTML = dueEntry
+      ? `<div class="order">${dueEntry.state === 'overdue' ? '🔴' : dueEntry.state === 'due-today' ? '🟠' : '🟢'} Udhaar <b>${DD.formatINR(dueEntry.pending)}</b> · due ${escapeHtml(dueEntry.dueDate || '—')}${dueEntry.daysOverdue ? ` (${dueEntry.daysOverdue} din overdue)` : ''}</div>`
+      : '<div class="order">Udhaar baki nahi hai ✅</div>';
     if (!$('dd-f-customer').value) $('dd-f-customer').value = name;
     if (DD.looksLikePhone(name) && !$('dd-f-phone').value) $('dd-f-phone').value = name;
   }
@@ -147,7 +162,9 @@
       const p = (state.products || []).find((x) => x.id === sel.value);
       if (!p) return;
       $('dd-f-item').value = p.name;
-      $('dd-f-amount').value = p.price;
+      const last = DD.lastRateFor(state.orders, chatName() || $('dd-f-customer').value.trim(), p.name);
+      $('dd-f-amount').value = last ? last.rate : p.price;
+      updateRateHint();
     };
   }
   function renderTemplates() {
@@ -170,11 +187,14 @@
           amount: typeof amt === 'number' ? amt : 0,
           note: latest ? latest.item : $('dd-f-item').value,
         });
+        const dueEntry = DD.dueList(state.orders, state.payments, DD.todayISO(), state.settings.reminderDays)
+          .find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase());
         const text = DD.renderTemplate(t.text, {
           name, shop: state.settings.shopName, upi: state.settings.upi || '{upi}',
           paylink: paylink || '{paylink}',
           item: latest ? latest.item : ($('dd-f-item').value || '{item}'),
-          amount: amt,
+          amount: t.id === 't-reminder' && dueEntry && !ambiguous ? dueEntry.pending : amt,
+          due: dueEntry && dueEntry.dueDate ? dueEntry.dueDate : '{due}',
           payment: latest ? latest.payment : $('dd-f-payment').value,
           delivery: latest && latest.deliveryDate ? latest.deliveryDate : ($('dd-f-delivery').value || '{delivery}'),
         });
@@ -190,6 +210,52 @@
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
+  function updateRateHint() {
+    const customer = chatName() || $('dd-f-customer').value.trim();
+    const item = $('dd-f-item').value.trim();
+    const last = state ? DD.lastRateFor(state.orders, customer, item) : null;
+    $('dd-rate-hint').textContent = last
+      ? `💡 Pichla rate: ${customer} ko ${item} ${DD.formatINR(last.rate)} par diya tha (${last.date}).`
+      : '';
+  }
+  $('dd-f-item').addEventListener('input', updateRateHint);
+  $('dd-f-customer').addEventListener('input', updateRateHint);
+  $('dd-reminder').onclick = async () => {
+    state = await DD.loadState();
+    const name = chatName() || $('dd-f-customer').value.trim();
+    if (!name) { $('dd-due-msg').textContent = 'Pehle customer ki chat kholo.'; return; }
+    if (DD.ambiguousCustomer(state.orders, name)) {
+      $('dd-due-msg').textContent = '⚠️ Is naam ke ek se zyada number hain — amount galat ja sakta hai. Pehle dashboard me customer merge/check karo.';
+      return;
+    }
+    const dueEntry = DD.dueList(state.orders, state.payments, DD.todayISO(), state.settings.reminderDays)
+      .find((c) => c.name.trim().toLowerCase() === name.trim().toLowerCase());
+    if (!dueEntry) { $('dd-due-msg').textContent = 'Is customer ka udhaar baki nahi hai ✅'; return; }
+    const tpl = state.templates.find((t) => t.id === 't-reminder') || state.templates[0];
+    const paylink = DD.buildUpiLink({ upi: state.settings.upi, shopName: state.settings.shopName,
+      amount: dueEntry.pending, note: `Udhaar ${state.settings.shopName}` });
+    const text = DD.renderTemplate(tpl ? tpl.text : '', {
+      name, shop: state.settings.shopName, amount: dueEntry.pending,
+      due: dueEntry.dueDate || '{due}', item: dueEntry.items[0] || '',
+      upi: state.settings.upi || '{upi}', paylink: paylink || '{paylink}' });
+    $('dd-due-msg').textContent = insertIntoCompose(text)
+      ? `Reminder type ho gaya (${DD.formatINR(dueEntry.pending)}) — check karke send aap dabaiye 👍`
+      : 'Chat ka message box nahi mila. Pehle chat kholiye.';
+  };
+  $('dd-repeat').onclick = async () => {
+    state = await DD.loadState();
+    const name = chatName() || $('dd-f-customer').value.trim();
+    const last = DD.lastOrderFor(state.orders, name);
+    if (!last) { $('dd-due-msg').textContent = 'Is customer ka purana order nahi mila.'; return; }
+    const d = DD.repeatOrderDraft(last);
+    $('dd-f-customer').value = d.customer; $('dd-f-phone').value = d.phone;
+    $('dd-f-item').value = d.item; $('dd-f-qty').value = d.qty;
+    $('dd-f-amount').value = d.rate; $('dd-f-payment').value = d.payment;
+    $('dd-f-note').value = d.note; $('dd-f-product').value = d.productId || '';
+    $('dd-f-delivery').value = ''; $('dd-f-due').value = '';
+    updateRateHint();
+    $('dd-due-msg').textContent = `🔁 Pichla order bhar diya (${d.item} × ${d.qty} @ ${DD.formatINR(d.rate)}). Check karke "Order save karo" dabao.`;
+  };
   $('dd-toggle').onclick = async () => {
     const p = $('dd-panel');
     p.hidden = !p.hidden;
@@ -214,14 +280,14 @@
       id: DD.uid(), customer, phone: DD.normalizePhone($('dd-f-phone').value) || '',
       item, qty, rate, amount, payment,
       status: payment === 'Paid' ? 'Paid' : 'Pending',
-      deliveryDate: $('dd-f-delivery').value || '', note: $('dd-f-note').value.trim(),
+      deliveryDate: $('dd-f-delivery').value || '', dueDate: $('dd-f-due').value || '', note: $('dd-f-note').value.trim(),
       productId, createdAt: new Date().toISOString(),
     };
     state.orders.push(order);
     if (productId) state.products = DD.decrementStock(state.products, productId, qty);
     if (payment === 'Paid') {
       state.payments.push({ id: DD.uid(), orderId: order.id, customer,
-        amount, mode: 'UPI', date: DD.todayISO(), note: 'Order ke saath payment' });
+        amount, mode: $('dd-f-paidmode').value, date: DD.todayISO(), note: 'Order ke saath payment' });
     }
     try { await DD.saveState(state); }
     catch (e) {
@@ -232,7 +298,7 @@
       ? `✅ Order save ho gaya. Free limit (${DD.FREE_ORDERS_PER_MONTH}/mahina) paar hai — order hamesha save honge, Bill/QR Pro me milenge.`
       : '✅ Order save ho gaya.';
     $('dd-f-item').value = ''; $('dd-f-amount').value = ''; $('dd-f-note').value = '';
-    $('dd-f-qty').value = 1; $('dd-f-product').value = '';
+    $('dd-f-qty').value = 1; $('dd-f-product').value = ''; $('dd-f-due').value = ''; $('dd-rate-hint').textContent = '';
     renderCustomer(); renderCatalog(); renderTemplates();
   };
 

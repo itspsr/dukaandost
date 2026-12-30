@@ -11,7 +11,7 @@
 [![License: MIT](https://img.shields.io/github/license/itspsr/dukaandost?style=flat-square&color=green)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/itspsr/dukaandost?style=flat-square&color=yellow)](https://github.com/itspsr/dukaandost/stargazers)
 [![Last commit](https://img.shields.io/github/last-commit/itspsr/dukaandost?style=flat-square)](https://github.com/itspsr/dukaandost/commits/main)
-[![Version](https://img.shields.io/badge/version-0.3.0-blue?style=flat-square)](extension/manifest.json)
+[![Version](https://img.shields.io/badge/version-0.4.0-blue?style=flat-square)](extension/manifest.json)
 [![Chrome Extension](https://img.shields.io/badge/Chrome-Extension%20(MV3)-4285F4?style=flat-square&logo=googlechrome&logoColor=white)](extension/manifest.json)
 [![100% Local](https://img.shields.io/badge/data-100%25%20local-success?style=flat-square)](PRIVACY.md)
 [![Made in India](https://img.shields.io/badge/made%20in-India-FF9933?style=flat-square)](#)
@@ -36,7 +36,15 @@ Everything runs **100% locally** in your browser. No server, no account, no anal
 
 > **Hard rules built in:** ❌ no bulk messaging · ❌ no auto-send · ❌ no auto-reply · ❌ no contact scraping · ❌ no reading or storing message contents. Quick-reply templates only *insert* text into the compose box — the seller always presses send themselves. This keeps your WhatsApp number safe from bans.
 
-## 🆕 What's new in v0.3.0
+## 🆕 What's new in v0.4.0 — Top 5 seller features
+- **💸 Paisa Vasool (udhaar due list)**: har udhaar ki due date (order par set karo, warna default din Settings se), overdue customer sabse upar, WhatsApp panel se ek tap me polite Hinglish reminder chat me *type* hota hai (exact baki amount + due date ke saath) — send hamesha seller dabata hai. Due list + manual reminder **Free**; roz ki automatic notification **Pro**.
+- **🔁 Ek-tap repeat order**: customer ka pichla order ek tap me naya draft ban jata hai (item/qty/rate ready), save se pehle edit kar sakte ho. **Free.**
+- **🌙 Din ka hisaab**: aaj ke order, bikri, cash vs UPI mila, aaj ka udhaar, sabse zyada bika item — ek screen, ek tap me copy karke khud/partner ko bhejo. **Free.**
+- **💡 Customer-wise rate yaad**: order banate time "pichla rate ₹X" hint aur rate auto-fill — har customer ka apna rate yaad rehta hai. **Free.**
+- **🛒 Stock alert + kharid list**: har product ka apna low-stock alert, supplier ko bhejne wali copy-ready kharid list (qty edit kar sakte ho). **Free.**
+- Purana data bilkul safe: naye fields optional hain, purane order ki due date apne aap calculate hoti hai. Koi nayi permission nahi.
+
+## What's new in v0.3.0
 - **Grace mode**: free limit (20 orders/month) paar hone par bhi order hamesha save hota hai — hisaab kabhi nahi rukta; sirf Pro features (bill PDF, QR, reminders, export) gate hote hain. Cancelled orders limit me nahi ginte.
 - **Customer merge tool**: ek customer do naam se save ho gaya to Customers tab se merge karo — orders + payments ek naam par.
 - **Optional phone field** on orders (dashboard + panel), ambiguous-name safety ke liye.
@@ -80,7 +88,7 @@ Everything runs **100% locally** in your browser. No server, no account, no anal
 - Today's sale, pending total, month sale, deliveries due today
 - Orders table with status labels (New / Paid / Pending / Delivered / Cancelled), search + filters
 - **Payment-pending list sorted by age** — see who owes you since how many days
-- **Follow-up reminders (Pro)**: daily notification for old pending payments and today's deliveries
+- **Paisa Vasool due list (Free)**: overdue udhaar sabse upar; **automatic daily reminder notification (Pro)** for due/overdue udhaar and today's deliveries
 - **CSV export (Pro)** that opens cleanly in Excel, plus print-ready hisaab
 - **Backup / restore (Free)**: export all data as JSON, import with validation, reminder if your last backup is over 7 days old
 
@@ -96,7 +104,9 @@ Everything runs **100% locally** in your browser. No server, no account, no anal
 | Hisaab dashboard | ✅ | ✅ |
 | GST bill / invoice PDF | — | ✅ |
 | UPI QR modal + bill QR | — | ✅ |
-| Payment & delivery reminders | — | ✅ |
+| Paisa Vasool due list + manual reminder | ✅ | ✅ |
+| Din ka hisaab + repeat order + purana rate + kharid list | ✅ | ✅ |
+| Automatic daily reminder notification | — | ✅ |
 | CSV / print export | — | ✅ |
 
 Pro license is verified via Dodo Payments: [DukaanDost Pro checkout — ₹999/year](https://checkout.dodopayments.com/buy/pdt_0NuwBRsyLn53tMveLrZmo?quantity=1). Honest status: checkout activates once Dodo payment/website verification completes (in review as of 26 Dec 2026); until then the link may show "This link isn't available" and no payment is collected.
@@ -142,7 +152,7 @@ No. Everything is stored locally in your browser. Use the free backup export to 
 Any small Indian seller taking orders on WhatsApp: kirana and general stores, clothing and saree sellers, home bakers and cloud kitchens, cosmetics and jewellery resellers, coaching institutes, salons, repair and service shops, and Instagram/Meesho sellers who close orders on WhatsApp.
 
 **Is it really free?**
-Yes — order book, khata, catalog (10 products), dashboard and backup are free. Pro (₹999/year) adds bill PDF, UPI QR, unlimited everything, reminders and export.
+Yes — order book, khata, catalog (10 products), dashboard and backup are free. Pro (₹999/year) adds bill PDF, UPI QR, unlimited everything, automatic reminder notifications and export. Paisa Vasool due list, din ka hisaab, repeat order, purana rate aur kharid list Free me bhi hain.
 
 ## 🛠️ Tech stack
 

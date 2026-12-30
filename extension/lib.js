@@ -4,7 +4,11 @@
    v0.2.0: bill/invoice PDF, UPI QR+paylink, product catalog+stock,
    udhaar khata (partial payments ledger), backup/restore. All local.
    v0.3.0: grace mode (orders always record), customer merge, optional
-   phone, bill device prefix, license validate/deactivate. */
+   phone, bill device prefix, license validate/deactivate.
+   v0.4.0: Paisa Vasool udhaar due list + reminder insert, ek-tap repeat
+   order, din ka hisaab summary, customer-wise last rate, low-stock
+   kharid list. Due list/manual reminder/daily summary/repeat/rate/
+   kharid list are Free; automatic daily notification stays Pro. */
 const DD = (() => {
   const FREE_ORDERS_PER_MONTH = 20;
   const FREE_TEMPLATES = 5;
@@ -21,7 +25,7 @@ const DD = (() => {
     { id: 't-upi', title: 'UPI payment request', text: 'Namaste {name} ji, aapke order ({item}) ka ₹{amount} baki hai.\nUPI se pay karein: {paylink}\nUPI ID: {upi}\nPayment ke baad screenshot bhej dijiyega 🙏' },
     { id: 't-delivery', title: 'Delivery time', text: '{name} ji, aapka order ({item}) taiyaar hai. Delivery {delivery} tak ho jayegi. Koi change ho to bata dijiye.' },
     { id: 't-confirmed', title: 'Order confirmed', text: 'Dhanyavaad {name} ji ✅\nAapka order confirm ho gaya hai: {item} — ₹{amount} ({payment}).\n— {shop}' },
-    { id: 't-reminder', title: 'Payment reminder', text: 'Namaste {name} ji 🙏\nEk chhota sa reminder — {item} ka ₹{amount} payment pending hai. Samay mile to UPI kar dijiyega: {paylink}\nDhanyavaad!' },
+    { id: 't-reminder', title: 'Payment reminder', text: 'Namaste {name} ji 🙏\nEk chhota sa reminder — aapka ₹{amount} hisaab baki hai (due: {due}). Samay mile to UPI kar dijiyega: {paylink}\nDhanyavaad!' },
   ];
   const DEFAULT_SETTINGS = {
     shopName: 'Meri Dukaan', ownerName: '', upi: '', reminderDays: 2,
@@ -52,6 +56,7 @@ const DD = (() => {
     out.qty = num(out.qty) > 0 ? num(out.qty) : 1;
     out.rate = num(out.rate) > 0 ? num(out.rate) : num(out.amount) / out.qty;
     out.amount = num(out.amount) > 0 ? num(out.amount) : round2(out.qty * out.rate);
+    out.dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(out.dueDate || '')) ? out.dueDate : '';
     return out;
   }
   function orderPayments(payments, orderId) {
@@ -230,8 +235,12 @@ const DD = (() => {
     });
   }
   function lowStock(products, threshold = 5) {
-    return (products || []).filter((p) =>
-      p.stock !== null && p.stock !== undefined && p.stock !== '' && num(p.stock) <= num(threshold));
+    return (products || []).filter((p) => {
+      if (p.stock === null || p.stock === undefined || p.stock === '') return false;
+      const thr = p.lowStock !== null && p.lowStock !== undefined && p.lowStock !== ''
+        ? num(p.lowStock) : num(threshold);
+      return num(p.stock) <= thr;
+    });
   }
 
   /* ---- UPI ---- */
@@ -399,6 +408,155 @@ const DD = (() => {
     return out;
   }
 
+
+  /* ---- v0.4.0 Top 5 features ---- */
+  function addDays(iso, n) {
+    const d = new Date(String(iso || '').slice(0, 10) + 'T00:00:00');
+    if (isNaN(d)) return '';
+    d.setDate(d.getDate() + num(n));
+    return todayISO(d);
+  }
+  /* Due date for one order: explicit dueDate wins; otherwise order date +
+     reminderDays (settings, default 2). Old orders need no migration. */
+  function orderDueDate(order, reminderDays = 2) {
+    if (order && /^\d{4}-\d{2}-\d{2}$/.test(String(order.dueDate || ''))) return order.dueDate;
+    const created = String((order && order.createdAt) || '').slice(0, 10);
+    return created ? addDays(created, Math.max(0, num(reminderDays))) : '';
+  }
+  /* Paisa Vasool list: pending balance grouped per customer, earliest due
+     date first (overdue on top), bigger amount first within same date. */
+  function dueList(orders, payments = [], today = todayISO(), reminderDays = 2) {
+    const map = new Map();
+    for (const raw of orders || []) {
+      if (!raw || raw.status === 'Cancelled') continue;
+      const o = withBalance(raw, payments);
+      if (o.balance <= 0) continue;
+      const key = (o.customer || '').trim().toLowerCase();
+      if (!key) continue;
+      const due = orderDueDate(o, reminderDays);
+      const c = map.get(key) || { name: o.customer.trim(), pending: 0, orders: 0,
+        dueDate: due, oldestAt: (o.createdAt || '').slice(0, 10), items: [] };
+      c.pending = round2(c.pending + o.balance); c.orders++;
+      if (due && (!c.dueDate || due < c.dueDate)) c.dueDate = due;
+      if ((o.createdAt || '').slice(0, 10) < c.oldestAt) c.oldestAt = (o.createdAt || '').slice(0, 10);
+      c.items.push(o.item);
+      map.set(key, c);
+    }
+    return [...map.values()].map((c) => {
+      const days = c.dueDate ? daysBetween(c.dueDate, today) : 0; // >0 = overdue
+      return { ...c, daysOverdue: Math.max(0, days),
+        state: days > 0 ? 'overdue' : days === 0 ? 'due-today' : 'upcoming' };
+    }).sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)) || b.pending - a.pending);
+  }
+  /* Ek-tap repeat: draft clone of an order. No id/bill/dates carried over,
+     payment reset to COD (new order is unpaid until seller says otherwise). */
+  function repeatOrderDraft(order) {
+    if (!order) return null;
+    const o = normalizeOrder(order);
+    return { customer: o.customer || '', phone: o.phone || '', item: o.item || '',
+      qty: o.qty, rate: o.rate, amount: round2(o.qty * o.rate),
+      payment: 'COD', status: 'Pending', deliveryDate: '', dueDate: '',
+      note: o.note || '', productId: o.productId || '' };
+  }
+  function lastOrderFor(orders, customerName) {
+    const key = String(customerName || '').trim().toLowerCase();
+    const mine = (orders || []).filter((o) => o && o.status !== 'Cancelled' &&
+      (o.customer || '').trim().toLowerCase() === key);
+    if (!mine.length) return null;
+    return mine.slice().sort((a, b) =>
+      String(a.createdAt || '').localeCompare(String(b.createdAt || ''))).pop();
+  }
+  /* Customer-wise rate yaad: last rate this customer paid for this item. */
+  function lastRateFor(orders, customerName, itemName) {
+    const ck = String(customerName || '').trim().toLowerCase();
+    const ik = String(itemName || '').trim().toLowerCase();
+    if (!ck || !ik) return null;
+    const mine = (orders || []).filter((o) => o && o.status !== 'Cancelled' &&
+      (o.customer || '').trim().toLowerCase() === ck &&
+      (o.item || '').trim().toLowerCase() === ik)
+      .map(normalizeOrder).filter((o) => o.rate > 0);
+    if (!mine.length) return null;
+    const last = mine.slice().sort((a, b) =>
+      String(a.createdAt || '').localeCompare(String(b.createdAt || ''))).pop();
+    return { rate: last.rate, date: String(last.createdAt || '').slice(0, 10) };
+  }
+  /* Din ka hisaab. Cash/UPI split comes from today's payment-ledger
+     entries (mode field); legacy Paid orders today with no ledger entry
+     count under UPI and are flagged in `assumedUpi`. */
+  function dailySummary(orders, payments = [], today = todayISO()) {
+    const list = (orders || []).map((o) => withBalance(o, payments))
+      .filter((o) => o.status !== 'Cancelled');
+    const todays = list.filter((o) => (o.createdAt || '').slice(0, 10) === today);
+    const paysToday = (payments || []).filter((p) => String(p.date || '').slice(0, 10) === today);
+    let cash = 0, upi = 0, other = 0;
+    for (const p of paysToday) {
+      const mode = String(p.mode || '').toLowerCase();
+      if (mode.includes('cash') || mode === 'cod') cash += num(p.amount);
+      else if (mode.includes('upi')) upi += num(p.amount);
+      else other += num(p.amount);
+    }
+    const ledgerOrderIds = new Set((payments || []).map((p) => p.orderId));
+    let assumedUpi = 0;
+    for (const o of todays) {
+      if (!ledgerOrderIds.has(o.id) && o.paidAmount > 0) assumedUpi += o.paidAmount;
+    }
+    const itemMap = new Map();
+    for (const o of todays) {
+      const k = (o.item || '').trim(); if (!k) continue;
+      const it = itemMap.get(k) || { item: k, qty: 0, amount: 0 };
+      it.qty += num(o.qty); it.amount = round2(it.amount + num(o.amount));
+      itemMap.set(k, it);
+    }
+    const topItem = [...itemMap.values()]
+      .sort((a, b) => b.amount - a.amount || b.qty - a.qty)[0] || null;
+    const pend = list.filter((o) => o.balance > 0);
+    return {
+      date: today, ordersToday: todays.length,
+      salesToday: round2(todays.reduce((s, o) => s + num(o.amount), 0)),
+      cashToday: round2(cash), upiToday: round2(upi + assumedUpi),
+      otherToday: round2(other), assumedUpi: round2(assumedUpi),
+      collectedToday: round2(cash + upi + other + assumedUpi),
+      udhaarToday: round2(todays.reduce((s, o) => s + o.balance, 0)),
+      pendingTotal: round2(pend.reduce((s, o) => s + o.balance, 0)),
+      pendingCount: pend.length, topItem,
+    };
+  }
+  function dailySummaryText(summary, shopName) {
+    const s = summary || {};
+    const lines = [`📒 ${shopName || 'Meri Dukaan'} — din ka hisaab (${s.date || ''})`,
+      `Aaj ke order: ${s.ordersToday || 0}`,
+      `Aaj ki bikri: ${formatINR(s.salesToday)}`,
+      `Cash mila: ${formatINR(s.cashToday)} · UPI mila: ${formatINR(s.upiToday)}` +
+        (s.otherToday ? ` · Dusra: ${formatINR(s.otherToday)}` : ''),
+      `Aaj ka udhaar baki: ${formatINR(s.udhaarToday)}`,
+      `Kul udhaar baki: ${formatINR(s.pendingTotal)} (${s.pendingCount || 0} order)`];
+    if (s.topItem) lines.push(`Sabse zyada bika: ${s.topItem.item} (${s.topItem.qty} × , ${formatINR(s.topItem.amount)})`);
+    return lines.join('\n');
+  }
+  /* Low stock with per-product threshold (product.lowStock) falling back
+     to the global setting; suggested qty refills to ~2x threshold. */
+  function lowStockList(products, globalThreshold = 5) {
+    return (products || []).filter((p) =>
+      p.stock !== null && p.stock !== undefined && p.stock !== '')
+      .map((p) => {
+        const thr = p.lowStock !== null && p.lowStock !== undefined && p.lowStock !== ''
+          ? num(p.lowStock) : num(globalThreshold);
+        return { ...p, threshold: thr,
+          suggestedQty: Math.max(1, thr * 2 - num(p.stock)) };
+      })
+      .filter((p) => num(p.stock) <= p.threshold)
+      .sort((a, b) => num(a.stock) - num(b.stock));
+  }
+  function purchaseListText(lowList, shopName, qtyOverrides = {}) {
+    const lines = [`🛒 Kharid list — ${shopName || 'Meri Dukaan'} (${todayISO()})`];
+    for (const p of lowList || []) {
+      const qty = num(qtyOverrides[p.id]) > 0 ? num(qtyOverrides[p.id]) : p.suggestedQty;
+      lines.push(`• ${p.name} — ${qty}${p.unit ? ' ' + p.unit : ''} (abhi stock: ${p.stock})`);
+    }
+    if ((lowList || []).length === 0) lines.push('Sab stock theek hai ✅');
+    return lines.join('\n');
+  }
+
   /* ---- templates / CSV ---- */
   function renderTemplate(text, vars = {}) {
     return String(text || '').replace(/\{(\w+)\}/g, (m, k) =>
@@ -541,6 +699,8 @@ const DD = (() => {
     isPending, pendingOrders, totals, countThisMonth, canAddOrder, overFreeLimit,
     normalizePhone, mergeCustomers, billLabel, ambiguousCustomer, looksLikePhone, storageBytes,
     customers, khataFor, canAddProduct, decrementStock, lowStock,
+    addDays, orderDueDate, dueList, repeatOrderDraft, lastOrderFor, lastRateFor,
+    dailySummary, dailySummaryText, lowStockList, purchaseListText,
     isValidUpi, buildUpiLink, gstSplit, amountInWords, buildInvoicePdf,
     renderTemplate, csvEscape, ordersToCSV, makeBackup, validateBackup,
     backupDue, isProLicense, isProActive, shouldValidateLicense, licenseDecision,

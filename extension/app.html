@@ -5,7 +5,7 @@
 <header>
   <img src="icons/icon48.png" alt="">
   <div><h1>DukaanDost</h1><p id="shopLine">Order book &amp; hisaab — sab data isi computer par, koi server nahi</p></div>
-  <span id="planBadge" class="badge">Free plan</span>
+  <span id="planBadge" class="badge">Free plan</span><span class="badge" title="Version">v0.4.0</span>
 </header>
 
 <div id="storageBanner" class="banner warn" hidden></div>
@@ -23,9 +23,23 @@
   <div class="card"><span>Aaj delivery</span><strong id="cDelivery">0</strong></div>
 </section>
 
+<section class="panel" id="dailyPanel">
+  <h3 style="margin:0 0 8px">🌙 Din ka hisaab <small>(aaj)</small></h3>
+  <div class="cards">
+    <div class="card"><span>Aaj ke order</span><strong id="dOrders">0</strong></div>
+    <div class="card"><span>Aaj ki bikri</span><strong id="dSales">₹0</strong></div>
+    <div class="card"><span>Cash mila</span><strong id="dCash">₹0</strong></div>
+    <div class="card"><span>UPI mila</span><strong id="dUpi">₹0</strong></div>
+    <div class="card warn"><span>Aaj ka udhaar baki</span><strong id="dUdhaar">₹0</strong></div>
+    <div class="card"><span>Sabse zyada bika</span><strong id="dTop">—</strong></div>
+  </div>
+  <button id="copyDaily" class="primary">📋 Hisaab copy karo (khud ko/partner ko bhejne ke liye)</button>
+  <span id="dailyMsg" class="msg"></span>
+</section>
+
 <nav class="tabs">
   <button data-tab="orders" class="tab active">📒 Orders</button>
-  <button data-tab="pending" class="tab">⏳ Payment pending</button>
+  <button data-tab="pending" class="tab">💸 Paisa Vasool (udhaar due)</button>
   <button data-tab="khata" class="tab">📕 Udhaar khata</button>
   <button data-tab="catalog" class="tab">🏷️ Catalog</button>
   <button data-tab="customers" class="tab">👥 Customers</button>
@@ -42,7 +56,9 @@
     <input id="aQty" type="number" min="1" step="any" value="1" title="Qty">
     <input id="aRate" type="number" min="0" step="any" placeholder="Rate ₹" required>
     <select id="aPayment"><option>COD</option><option>UPI</option><option>Paid</option></select>
+    <select id="aPaidMode" title="Paid hai to paisa kaise mila?"><option>UPI</option><option>Cash</option></select>
     <input id="aDelivery" type="date" title="Delivery date">
+    <input id="aDue" type="date" title="Udhaar due date (optional)">
     <input id="aNote" placeholder="Note (optional)">
     <button class="primary" type="submit">+ Order add karo</button>
   </form>
@@ -52,18 +68,25 @@
     <button id="exportCsv">⬇️ Excel (CSV) export <span class="pro">PRO</span></button>
     <button id="printHisaab">🖨️ Hisaab print <span class="pro">PRO</span></button>
   </div>
+  <p id="aRateHint" class="msg"></p>
   <p id="orderMsg" class="msg"></p>
   <div class="tablewrap"><table id="ordersTable">
-    <thead><tr><th>Date</th><th>Customer</th><th>Item</th><th>Amount</th><th>Baki (udhaar)</th><th>Payment</th><th>Status</th><th>Delivery</th><th>Bill / QR / Payment</th></tr></thead>
+    <thead><tr><th>Date</th><th>Customer</th><th>Item</th><th>Amount</th><th>Baki (udhaar)</th><th>Payment</th><th>Status</th><th>Delivery</th><th>Bill / QR / Payment / Repeat</th></tr></thead>
     <tbody></tbody>
   </table></div>
   <p id="emptyOrders" class="empty" hidden>Abhi koi order nahi hai. Upar se pehla order add karo, ya Settings me demo data daal ke dekho.</p>
 </section>
 
 <section id="tab-pending" class="panel" hidden>
-  <p class="hint">Sabse purana udhaar sabse upar. Amount me sirf <b>baki balance</b> dikhta hai (partial payment ghata ke). WhatsApp par reminder bhejne ke liye chat kholo aur DukaanDost panel se “Payment reminder” template type karo — send aap dabayenge.</p>
+  <p class="hint">💸 <b>Paisa Vasool:</b> jiska udhaar due/overdue hai wo sabse upar. Due date order me set kar sakte ho; nahi set ki to order ke <span id="dueDaysNote">2</span> din baad due mana jayega (Settings me badlo). WhatsApp chat kholkar panel se ek tap me reminder type hoga — <b>send aap dabayenge</b>, auto-send nahi hai. Yahan se reminder copy bhi kar sakte ho.</p>
+  <div class="tablewrap"><table id="dueTable">
+    <thead><tr><th>Customer</th><th>Udhaar baki</th><th>Due date</th><th>Halat</th><th>Reminder</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+  <p id="dueMsg" class="msg"></p>
+  <h3>Sab pending order</h3>
   <div class="tablewrap"><table id="pendingTable">
-    <thead><tr><th>Customer</th><th>Item</th><th>Kul</th><th>Baki</th><th>Kitne din pending</th><th>Status</th></tr></thead>
+    <thead><tr><th>Customer</th><th>Item</th><th>Kul</th><th>Baki</th><th>Kitne din pending</th><th>Due date set karo</th><th>Status</th></tr></thead>
     <tbody></tbody>
   </table></div>
   <p id="emptyPending" class="empty" hidden>Koi payment pending nahi hai 🎉</p>
@@ -103,14 +126,19 @@
     <input id="pPrice" type="number" min="0" step="any" placeholder="Price ₹" required>
     <input id="pStock" type="number" min="0" step="any" placeholder="Stock (optional)">
     <input id="pUnit" placeholder="Unit (piece/kg…)">
+    <input id="pLowStock" type="number" min="0" step="any" placeholder="Low-stock alert (optional)">
     <button class="primary" type="submit">+ Product add karo</button>
   </form>
   <p id="productMsg" class="msg"></p>
   <div class="tablewrap"><table id="productsTable">
-    <thead><tr><th>Product</th><th>Price</th><th>Stock</th><th></th></tr></thead>
+    <thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Alert kitne par</th><th></th></tr></thead>
     <tbody></tbody>
   </table></div>
   <p id="emptyProducts" class="empty" hidden>Abhi catalog khali hai. Pehla product add karo.</p>
+  <h3>🛒 Kharid list (stock kam hai)</h3>
+  <div id="kharidList"></div>
+  <button id="copyKharid" class="primary">📋 Kharid list copy karo (supplier ko bhejne ke liye)</button>
+  <span id="kharidMsg" class="msg"></span>
 </section>
 
 <section id="tab-customers" class="panel" hidden>
@@ -123,14 +151,14 @@
     <span id="mergeMsg" class="msg"></span>
   </div>
   <div class="tablewrap"><table id="customersTable">
-    <thead><tr><th>Customer</th><th>Phone</th><th>Orders</th><th>Kul kharid</th><th>Mil gaya</th><th>Udhaar baki</th><th>Aakhri order</th></tr></thead>
+    <thead><tr><th>Customer</th><th>Phone</th><th>Orders</th><th>Kul kharid</th><th>Mil gaya</th><th>Udhaar baki</th><th>Aakhri order</th><th>Repeat</th></tr></thead>
     <tbody></tbody>
   </table></div>
   <p id="emptyCustomers" class="empty" hidden>Abhi koi customer nahi hai.</p>
 </section>
 
 <section id="tab-templates" class="panel" hidden>
-  <p class="hint">Template me <code>{name}</code> <code>{item}</code> <code>{amount}</code> (baki balance) <code>{upi}</code> <code>{paylink}</code> (UPI payment link) <code>{shop}</code> <code>{delivery}</code> apne aap bhar jayenge. WhatsApp panel me click karne se message sirf type hoga — send aap dabayenge. Bulk/auto-send bilkul nahi hai.</p>
+  <p class="hint">Template me <code>{name}</code> <code>{item}</code> <code>{amount}</code> (baki balance) <code>{upi}</code> <code>{paylink}</code> (UPI payment link) <code>{shop}</code> <code>{delivery}</code> <code>{due}</code> (udhaar due date) apne aap bhar jayenge. WhatsApp panel me click karne se message sirf type hoga — send aap dabayenge. Bulk/auto-send bilkul nahi hai.</p>
   <div id="templateList"></div>
   <button id="addTemplate" class="primary">+ Naya template</button>
   <p id="templateMsg" class="msg"></p>
@@ -149,7 +177,7 @@
       <input id="sBillPrefix" placeholder="A-" maxlength="8">
       <label>Low-stock alert kitne stock par?</label>
       <input id="sLowStock" type="number" min="0" max="1000">
-      <label>Payment reminder kitne din baad? <span class="pro">PRO</span></label>
+      <label>Udhaar due date default (order ke kitne din baad) + reminder notification <span class="pro">PRO notification</span></label>
       <input id="sReminderDays" type="number" min="1" max="30">
       <button id="saveSettings" class="primary">Save karo</button>
       <p id="settingsMsg" class="msg"></p>
@@ -160,11 +188,11 @@
         <li>Bill / Invoice PDF (GST + UPI QR ke saath)</li>
         <li>UPI QR dikhao — customer scan karke pay kare</li>
         <li>Unlimited catalog products (Free: 10)</li>
-        <li>Payment &amp; delivery reminders</li>
+        <li>Roz ki automatic reminder notification (due/overdue udhaar + aaj ki delivery) — due list aur manual reminder Free me bhi hai</li>
         <li>Excel (CSV) export + hisaab print</li>
         <li>Unlimited quick-reply templates</li>
       </ul>
-      <p class="hint">Udhaar khata, partial payment aur backup/restore Free plan me bhi hain.</p>
+      <p class="hint">Free me bhi: udhaar khata, Paisa Vasool due list + manual reminder, din ka hisaab, ek-tap repeat order, customer-wise purana rate, kharid list, partial payment, backup/restore.</p>
       <div id="proBox">
         <button id="buyPro" class="primary">Pro kharido — ₹999/year</button>
         <p class="hint">Payment verification chal raha hai — checkout jald live hoga.</p>
@@ -203,7 +231,7 @@
   </div>
 </div>
 
-<footer>DukaanDost WhatsApp ya Meta se juda nahi hai. Koi bulk message, auto-send ya auto-reply nahi hai — har message aap khud bhejte hain. Data sirf is computer par rehta hai.</footer>
+<footer>DukaanDost v0.4.0 · DukaanDost WhatsApp ya Meta se juda nahi hai. Koi bulk message, auto-send ya auto-reply nahi hai — har message aap khud bhejte hain. Data sirf is computer par rehta hai.</footer>
 <script src="vendor/qrcode.js"></script>
 <script src="lib.js"></script><script src="app.js"></script>
 </body></html>
