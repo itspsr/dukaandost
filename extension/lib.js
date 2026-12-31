@@ -8,12 +8,20 @@
    v0.4.0: Paisa Vasool udhaar due list + reminder insert, ek-tap repeat
    order, din ka hisaab summary, customer-wise last rate, low-stock
    kharid list. Due list/manual reminder/daily summary/repeat/rate/
-   kharid list are Free; automatic daily notification stays Pro. */
+   kharid list are Free; automatic daily notification stays Pro.
+   v0.5.0: Munafa Meter (Pro: product cost rate + kharcha entries),
+   order pipeline stages + delivery list (Free), quotation/estimate
+   PDF (Pro), customer follow-up list (Free), return/exchange +
+   address book (Free). New fields optional; old data migrates. */
 const DD = (() => {
   const FREE_ORDERS_PER_MONTH = 20;
   const FREE_TEMPLATES = 5;
   const FREE_PRODUCTS = 10;
   const STATUSES = ['New', 'Pending', 'Partial', 'Paid', 'Delivered', 'Cancelled'];
+  // v0.5 fulfilment pipeline, separate from payment status so old data and
+  // the khata deriveStatus logic keep working untouched.
+  const STAGES = ['New', 'Packed', 'Shipped', 'Delivered'];
+  const EXPENSE_CATEGORIES = ['Delivery', 'Packing', 'Rent', 'Bijli/Internet', 'Staff', 'Dusra kharcha'];
   const PAYMENTS = ['COD', 'UPI', 'Paid'];
   const GST_RATES = [0, 5, 12, 18, 28];
   // Dodo DukaanDost Pro ₹999/year (product pdt_0NuwBRsyLn53tMveLrZmo, license key, 2 activations).
@@ -53,10 +61,18 @@ const DD = (() => {
   /* ---- orders: qty/rate migration + khata (payments ledger) ---- */
   function normalizeOrder(o) {
     const out = { ...o };
-    out.qty = num(out.qty) > 0 ? num(out.qty) : 1;
-    out.rate = num(out.rate) > 0 ? num(out.rate) : num(out.amount) / out.qty;
-    out.amount = num(out.amount) > 0 ? num(out.amount) : round2(out.qty * out.rate);
+    const hasReturns = Array.isArray(out.returns) && out.returns.length > 0;
+    out.qty = num(out.qty) > 0 ? num(out.qty) : (hasReturns ? 0 : 1);
+    out.rate = num(out.rate) > 0 ? num(out.rate)
+      : (out.qty > 0 ? num(out.amount) / out.qty : 0);
+    // Explicit amount 0 (full return) must stay 0, not recompute.
+    out.amount = (out.amount !== undefined && out.amount !== null && out.amount !== '')
+      ? num(out.amount) : round2(out.qty * out.rate);
     out.dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(out.dueDate || '')) ? out.dueDate : '';
+    out.deliveryDate = /^\d{4}-\d{2}-\d{2}$/.test(String(out.deliveryDate || '')) ? out.deliveryDate : '';
+    out.stage = STAGES.includes(out.stage) ? out.stage
+      : (out.status === 'Delivered' ? 'Delivered' : 'New');
+    out.returns = Array.isArray(out.returns) ? out.returns : [];
     return out;
   }
   function orderPayments(payments, orderId) {
@@ -307,15 +323,21 @@ const DD = (() => {
 
     let y = H - 52;
     add(inv.shopName || 'Meri Dukaan', M, y, 20, true);
-    add('BILL / INVOICE', W - M, y, 13, true, 'right');
+    add(inv.docType === 'estimate' ? 'ESTIMATE / QUOTATION' : 'BILL / INVOICE', W - M, y, 13, true, 'right');
     y -= 16;
     if (inv.ownerName) { add(inv.ownerName, M, y, 10); }
-    add(`Bill No: ${billLabel(inv.billPrefix, inv.billNo)}`, W - M, y, 10, false, 'right');
+    add(inv.docType === 'estimate' ? 'Ye tax invoice nahi hai'
+      : `Bill No: ${billLabel(inv.billPrefix, inv.billNo)}`, W - M, y, 10, false, 'right');
     y -= 14;
     if (inv.gstin) { add(`GSTIN: ${inv.gstin}`, M, y, 10); }
     add(`Date: ${inv.date}`, W - M, y, 10, false, 'right');
     y -= 10; rule(y); y -= 22;
-    add(`Customer: ${inv.customer || '-'}`, M, y, 12, true); y -= 24;
+    add(`Customer: ${inv.customer || '-'}`, M, y, 12, true); y -= 16;
+    if (inv.docType === 'estimate') {
+      add(`Ye rate ${inv.validityDays || 7} din tak valid hai (valid till: ${inv.validTill || '-'}). Order confirm karne par bill alag se banega.`, M, y, 10);
+      y -= 16;
+    }
+    y -= 8;
 
     // table header
     const colItem = M, colQty = W - M - 210, colRate = W - M - 140, colAmt = W - M;
@@ -332,7 +354,7 @@ const DD = (() => {
       y -= 16;
     }
     y -= 2; rule(y); y -= 18;
-    const g = gstSplit(inv.total, inv.gstRate);
+    const g = inv.docType === 'estimate' ? { rate: 0 } : gstSplit(inv.total, inv.gstRate);
     if (g.rate) {
       add(`Taxable amount`, colRate, y, 10, false, 'right');
       add(g.taxable.toFixed(2), colAmt, y, 10, false, 'right'); y -= 14;
@@ -343,7 +365,7 @@ const DD = (() => {
     }
     add('TOTAL', colRate, y, 12, true, 'right');
     add(`Rs. ${num(inv.total).toFixed(2)}`, colAmt, y, 12, true, 'right'); y -= 16;
-    if (num(inv.paid) > 0) {
+    if (inv.docType !== 'estimate' && num(inv.paid) > 0) {
       add('Paid', colRate, y, 10, false, 'right');
       add(num(inv.paid).toFixed(2), colAmt, y, 10, false, 'right'); y -= 14;
       add('Balance (udhaar)', colRate, y, 11, true, 'right');
@@ -370,7 +392,9 @@ const DD = (() => {
       add(`UPI se pay karein: ${inv.upi}`, M, y, 11, true); y -= 20;
     }
     y -= 6; rule(y); y -= 16;
-    add('Dhanyavaad! Dobara aaiyega.', M, y, 10);
+    add(inv.docType === 'estimate'
+      ? 'Rate pasand aaye to WhatsApp par confirm kar dijiye. Dhanyavaad!'
+      : 'Dhanyavaad! Dobara aaiyega.', M, y, 10);
     add(`— ${inv.shopName || ''}`, W - M, y, 10, false, 'right');
 
     // serialize
@@ -557,6 +581,160 @@ const DD = (() => {
     return lines.join('\n');
   }
 
+
+  /* ---- v0.5.0 features ---- */
+  /* Pipeline: stage moves forward only (seller can still pick any stage
+     in the dropdown; this helper is for one-tap advance + tests). */
+  function nextStage(stage) {
+    const i = STAGES.indexOf(stage);
+    return i >= 0 && i < STAGES.length - 1 ? STAGES[i + 1] : 'Delivered';
+  }
+  /* Delivery list: undelivered, non-cancelled orders with a delivery
+     date, grouped late / today / upcoming. No date = not listed. */
+  function deliveryList(orders, today = todayISO()) {
+    const rows = (orders || []).map(normalizeOrder)
+      .filter((o) => o.status !== 'Cancelled' && o.stage !== 'Delivered' && o.deliveryDate)
+      .map((o) => ({ ...o, daysLate: daysBetween(o.deliveryDate, today) }))
+      .sort((a, b) => String(a.deliveryDate).localeCompare(String(b.deliveryDate)));
+    return {
+      late: rows.filter((o) => o.daysLate > 0),
+      today: rows.filter((o) => o.daysLate === 0),
+      upcoming: rows.filter((o) => o.daysLate < 0),
+    };
+  }
+  function stageMessage(order, shopName) {
+    const o = normalizeOrder(order || {});
+    const stageLine = {
+      New: 'aapka order mil gaya hai, taiyaari chal rahi hai',
+      Packed: 'aapka order pack ho gaya hai',
+      Shipped: 'aapka order nikal gaya hai, jald pahunchega',
+      Delivered: 'aapka order deliver ho gaya hai. Dhanyavaad!',
+    }[o.stage] || 'aapke order par kaam chal raha hai';
+    return `Namaste ${o.customer || ''} ji 🙏\n${shopName || 'Meri Dukaan'} se update — ${stageLine}: ${o.item || ''}` +
+      (o.deliveryDate && o.stage !== 'Delivered' ? `\nDelivery date: ${o.deliveryDate}` : '');
+  }
+  /* Munafa Meter (Pro): sales - product cost - kharcha for a date range
+     [fromISO, toISO] inclusive. Cost comes from product.costRate matched
+     by productId, else item name (case-insensitive). Orders whose cost
+     is unknown are counted separately so munafa is never overstated
+     silently — UI must show the warning. */
+  function munafaSummary(orders, products = [], expenses = [], fromISO, toISO) {
+    const byId = new Map((products || []).map((p) => [p.id, p]));
+    const byName = new Map((products || []).map((p) =>
+      [(p.name || '').trim().toLowerCase(), p]));
+    const inRange = (iso) => { const d = String(iso || '').slice(0, 10);
+      return d && d >= fromISO && d <= toISO; };
+    let sales = 0, cost = 0, orderCount = 0, unknownCostOrders = 0, unknownCostSales = 0;
+    for (const raw of orders || []) {
+      if (!raw || raw.status === 'Cancelled' || !inRange(raw.createdAt)) continue;
+      const o = normalizeOrder(raw);
+      sales += num(o.amount); orderCount++;
+      const p = (o.productId && byId.get(o.productId)) ||
+        byName.get((o.item || '').trim().toLowerCase());
+      const costRate = p ? num(p.costRate) : 0;
+      if (costRate > 0) cost += costRate * num(o.qty);
+      else { unknownCostOrders++; unknownCostSales += num(o.amount); }
+    }
+    const kharchaList = (expenses || []).filter((e) => inRange(e.date));
+    const kharcha = kharchaList.reduce((s, e) => s + num(e.amount), 0);
+    const byCategory = {};
+    for (const e of kharchaList) {
+      const c = e.category || 'Dusra kharcha';
+      byCategory[c] = round2((byCategory[c] || 0) + num(e.amount));
+    }
+    const munafa = round2(sales - cost - kharcha);
+    return {
+      from: fromISO, to: toISO, orderCount,
+      sales: round2(sales), cost: round2(cost), kharcha: round2(kharcha),
+      munafa, marginPct: sales > 0 ? round2((munafa / sales) * 100) : 0,
+      unknownCostOrders, unknownCostSales: round2(unknownCostSales),
+      expenseCount: kharchaList.length, byCategory,
+    };
+  }
+  /* Customer meta (address book + tag), keyed by lowercase name. */
+  function customerMetaFor(meta, customerName) {
+    const key = String(customerName || '').trim().toLowerCase();
+    const m = (meta && meta[key]) || {};
+    return { address: m.address || '', pincode: m.pincode || '', tag: m.tag || '' };
+  }
+  /* Follow-up segmentation (Free): VIP (tag ya 5+ order), Regular
+     (3+ order ya tag), 30+ din se order nahi, udhaar-risky (overdue
+     due). One customer can be in several lists; UI messages one at a
+     time, insert/copy only — never bulk. */
+  function followUpList(orders, payments = [], meta = {}, today = todayISO(), reminderDays = 2) {
+    const custs = customers(orders, payments);
+    const due = new Map(dueList(orders, payments, today, reminderDays)
+      .map((c) => [c.name.trim().toLowerCase(), c]));
+    const rows = custs.map((c) => {
+      const m = customerMetaFor(meta, c.name);
+      const lastDate = String(c.lastAt || '').slice(0, 10);
+      const daysSince = lastDate ? daysBetween(lastDate, today) : 0;
+      const d = due.get(c.name.trim().toLowerCase());
+      return { ...c, ...m, lastDate, daysSince,
+        isVip: m.tag === 'VIP' || c.orders >= 5,
+        isRegular: m.tag === 'Regular' || m.tag === 'VIP' || c.orders >= 3,
+        inactive30: daysSince >= 30,
+        risky: !!(d && d.state === 'overdue'),
+        overdueDays: d ? d.daysOverdue : 0 };
+    });
+    return {
+      vip: rows.filter((c) => c.isVip),
+      regular: rows.filter((c) => c.isRegular && !c.isVip),
+      inactive30: rows.filter((c) => c.inactive30)
+        .sort((a, b) => b.daysSince - a.daysSince),
+      risky: rows.filter((c) => c.risky)
+        .sort((a, b) => b.overdueDays - a.overdueDays || b.pending - a.pending),
+      all: rows,
+    };
+  }
+  function followUpMessage(customer, shopName, kind) {
+    const name = (customer && customer.name) || '';
+    if (kind === 'risky') {
+      return `Namaste ${name} ji 🙏\n${shopName || 'Meri Dukaan'} se ek chhota sa reminder — aapka ${formatINR(customer.pending)} hisaab baki hai. Samay mile to UPI kar dijiyega. Dhanyavaad!`;
+    }
+    if (kind === 'vip' || kind === 'regular') {
+      return `Namaste ${name} ji 🙏\n${shopName || 'Meri Dukaan'} ke regular customer hain aap — naya stock aaya hai, kuch chahiye ho to bata dijiyega. Aapke liye khaas rate rakhenge.`;
+    }
+    return `Namaste ${name} ji 🙏\nKaafi din ho gaye, ${shopName || 'Meri Dukaan'} se order nahi aaya. Kuch chahiye ho to bata dijiyega — ghar baithe bhej denge.`;
+  }
+  /* Return/exchange (Free): pure adjustment. Reduces order amount by
+     return value (qty x rate, capped at order amount), puts stock back
+     when the order came from catalog, and if the customer had already
+     paid more than the new amount, adds a negative refund payment so
+     khata/balance stay correct everywhere. Exchange = return entry
+     plus a fresh order for the new item (seller adds it normally). */
+  function applyReturn(order, payments = [], products = [], ret = {}) {
+    const o = normalizeOrder(order || {});
+    const qty = Math.min(Math.max(0, num(ret.qty) || 0), num(o.qty));
+    const value = Math.min(round2(qty * num(o.rate)), num(o.amount));
+    if (!(qty > 0) || !(value > 0)) {
+      return { ok: false, error: 'Return qty sahi bharo.', order: o, payments, products };
+    }
+    const entry = { id: ret.id || uid(), qty, value,
+      date: ret.date || todayISO(), note: String(ret.note || ''),
+      kind: ret.kind === 'exchange' ? 'exchange' : 'return' };
+    const newOrder = { ...o, amount: round2(num(o.amount) - value),
+      qty: Math.max(0, num(o.qty) - qty), returns: [...(o.returns || []), entry] };
+    let newPayments = (payments || []).slice();
+    const paid = paidAmount(o, payments);
+    let refund = 0;
+    if (paid > newOrder.amount) {
+      refund = round2(paid - newOrder.amount);
+      newPayments.push({ id: uid(), orderId: o.id, customer: o.customer,
+        amount: -refund, mode: ret.refundMode || 'Cash', date: entry.date,
+        note: `Return refund (${entry.kind})` });
+    }
+    newOrder.status = newOrder.amount <= 0 ? 'Cancelled' : deriveStatus(newOrder, newPayments);
+    const newProducts = (products || []).map((p) => {
+      if (!o.productId || p.id !== o.productId ||
+          p.stock === null || p.stock === undefined || p.stock === '') return p;
+      return { ...p, stock: num(p.stock) + qty };
+    });
+    return { ok: true, order: newOrder, payments: newPayments,
+      products: newProducts, entry, refund,
+      balance: balanceOf(newOrder, newPayments) };
+  }
+
   /* ---- templates / CSV ---- */
   function renderTemplate(text, vars = {}) {
     return String(text || '').replace(/\{(\w+)\}/g, (m, k) =>
@@ -584,13 +762,14 @@ const DD = (() => {
       app: 'DukaanDost', version: 2, exportedAt: new Date().toISOString(),
       orders: state.orders || [], payments: state.payments || [],
       products: state.products || [], templates: state.templates || [],
+      expenses: state.expenses || [], customerMeta: state.customerMeta || {},
       settings: state.settings || {},
     };
   }
   function validateBackup(obj, currentBillNext) {
     if (!obj || typeof obj !== 'object') return { ok: false, error: 'File sahi nahi lag rahi.' };
     if (obj.app !== 'DukaanDost') return { ok: false, error: 'Ye DukaanDost backup file nahi hai.' };
-    for (const k of ['orders', 'payments', 'products', 'templates']) {
+    for (const k of ['orders', 'payments', 'products', 'templates', 'expenses']) {
       if (obj[k] !== undefined && !Array.isArray(obj[k]))
         return { ok: false, error: `Backup me ${k} kharab hai.` };
     }
@@ -600,10 +779,13 @@ const DD = (() => {
       counts: {
         orders: orders.length, payments: (obj.payments || []).length,
         products: (obj.products || []).length, templates: (obj.templates || []).length,
+        expenses: (obj.expenses || []).length,
       },
       data: {
         orders: orders.map(normalizeOrder),
         payments: obj.payments || [], products: obj.products || [],
+        expenses: obj.expenses || [],
+        customerMeta: (obj.customerMeta && typeof obj.customerMeta === 'object') ? obj.customerMeta : {},
         templates: (obj.templates && obj.templates.length) ? obj.templates : structuredClone(DEFAULT_TEMPLATES),
         settings: (() => {
           const merged = { ...DEFAULT_SETTINGS, ...(obj.settings || {}) };
@@ -674,7 +856,7 @@ const DD = (() => {
   }
   async function loadState() {
     const s = await get(['dd_orders', 'dd_payments', 'dd_products',
-      'dd_templates', 'dd_settings', 'dd_license']);
+      'dd_templates', 'dd_settings', 'dd_license', 'dd_expenses', 'dd_customer_meta']);
     return {
       orders: (Array.isArray(s.dd_orders) ? s.dd_orders : []).map(normalizeOrder),
       payments: Array.isArray(s.dd_payments) ? s.dd_payments : [],
@@ -682,6 +864,9 @@ const DD = (() => {
       templates: Array.isArray(s.dd_templates) && s.dd_templates.length ? s.dd_templates : structuredClone(DEFAULT_TEMPLATES),
       settings: { ...DEFAULT_SETTINGS, ...(s.dd_settings || {}) },
       license: s.dd_license || null,
+      expenses: Array.isArray(s.dd_expenses) ? s.dd_expenses : [],
+      customerMeta: (s.dd_customer_meta && typeof s.dd_customer_meta === 'object')
+        ? s.dd_customer_meta : {},
     };
   }
   async function saveState(state) {
@@ -689,10 +874,11 @@ const DD = (() => {
       dd_orders: state.orders, dd_payments: state.payments || [],
       dd_products: state.products || [], dd_templates: state.templates,
       dd_settings: state.settings, dd_license: state.license,
+      dd_expenses: state.expenses || [], dd_customer_meta: state.customerMeta || {},
     });
   }
   return {
-    FREE_ORDERS_PER_MONTH, FREE_TEMPLATES, FREE_PRODUCTS, STATUSES, PAYMENTS,
+    FREE_ORDERS_PER_MONTH, FREE_TEMPLATES, FREE_PRODUCTS, STATUSES, STAGES, EXPENSE_CATEGORIES, PAYMENTS,
     GST_RATES, DODO, DEFAULT_TEMPLATES, DEFAULT_SETTINGS,
     formatINR, todayISO, monthKey, daysBetween, normalizeOrder,
     orderPayments, paidAmount, balanceOf, deriveStatus, withBalance,
@@ -701,6 +887,8 @@ const DD = (() => {
     customers, khataFor, canAddProduct, decrementStock, lowStock,
     addDays, orderDueDate, dueList, repeatOrderDraft, lastOrderFor, lastRateFor,
     dailySummary, dailySummaryText, lowStockList, purchaseListText,
+    nextStage, deliveryList, stageMessage, munafaSummary,
+    customerMetaFor, followUpList, followUpMessage, applyReturn,
     isValidUpi, buildUpiLink, gstSplit, amountInWords, buildInvoicePdf,
     renderTemplate, csvEscape, ordersToCSV, makeBackup, validateBackup,
     backupDue, isProLicense, isProActive, shouldValidateLicense, licenseDecision,

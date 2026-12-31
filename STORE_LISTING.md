@@ -1,9 +1,9 @@
-# Chrome Web Store listing draft — DukaanDost v0.3.0 (draft item exists, NOT submitted — Google 2/2 extension limit)
+# Chrome Web Store listing — DukaanDost v0.5.0 (update existing item ijmhacefdoggglkmmeicdimemmoejbfi; v0.3.0 live, v0.4.0 never submitted, v0.5.0 supersedes it)
 
 - **Name:** DukaanDost — WhatsApp Order Book & Hisaab
 - **Category:** Productivity / Tools
 - **Language:** English (Hindi UI labels inside)
-- **Summary (manifest, 126 chars):** WhatsApp Web order book for small sellers: bill PDF, UPI QR, catalog, udhaar khata, hisaab. No bulk, no auto-send. 100% local.
+- **Summary (manifest):** WhatsApp Web order book for small sellers: munafa meter, udhaar due list, delivery pipeline, bill + estimate PDF, UPI QR, khata. No bulk, no auto-send. 100% local.
 
 ## Detailed description
 
@@ -27,6 +27,20 @@ IMPORTANT — what DukaanDost does NOT do:
 • No reading or storing your WhatsApp messages or contacts
 • No server — all data stays on your computer
 
+NEW in v0.5: Munafa Meter (Pro — product kharid/cost rate + dukaan kharcha
+entries = din/mahine ka asli munafa, unknown-cost warning ke saath), order
+pipeline New→Packed→Shipped→Delivered + late/aaj/aane-wali delivery list
+with one-tap status message insert (Free), Quotation/Estimate PDF with UPI
+QR clearly marked "not a tax invoice" (Pro), customer follow-up list —
+VIP/regular, 30+ din inactive, udhaar-risky (Free, one-by-one insert/copy,
+no bulk), return/exchange entry adjusting stock + khata + refund (Free),
+and customer address book with pincode + Regular/VIP tag (Free).
+
+NEW in v0.4: Paisa Vasool udhaar due-date/overdue list + one-tap insert-only
+reminder, ek-tap repeat order, din ka hisaab summary, customer-wise last
+rate memory, stock alert + kharid list (all Free; automatic daily
+notification Pro).
+
 NEW in v0.3: Grace mode — orders always save even past the free
 20/month limit (only Pro features gate; cancelled orders don't count),
 customer merge tool, optional phone field, bill device prefix (A-42),
@@ -39,11 +53,14 @@ low-stock alerts, udhaar khata with partial payments (balance tracked per
 customer), and full backup/restore — all generated locally.
 
 Free: 20 orders/month (grace mode: orders keep saving past the limit), 5 quick-reply templates, 10 catalog products,
-udhaar khata, backup/restore, full dashboard.
-Pro (₹999/year): unlimited orders/templates/products, bill PDF, UPI QR,
-payment/delivery reminders, Excel export.
-Pro (₹999/year, optional): unlimited orders and templates, payment &
-delivery reminders, Excel (CSV) export and print hisaab.
+udhaar khata, Paisa Vasool due list + manual reminder, din ka hisaab, repeat
+order, purana rate, kharid list, order pipeline + delivery list, customer
+follow-up list, return/exchange, address book, backup/restore, full dashboard.
+Pro (₹999/year, optional, checkout live via Dodo Payments — UPI/card,
+merchant name FormReadyIndia, license key by email): unlimited
+orders/templates/products, Munafa Meter, Quotation/Estimate PDF, bill PDF,
+UPI QR, automatic daily reminder notification, Excel (CSV) export and
+print hisaab.
 
 DukaanDost is not affiliated with, endorsed by, or connected to WhatsApp or
 Meta.

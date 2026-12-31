@@ -92,6 +92,7 @@
       <div><label>Rate ₹</label><input id="dd-f-amount" type="number" min="0" placeholder="850"></div></div>
       <label>Payment</label><select id="dd-f-payment"><option>COD</option><option>UPI</option><option>Paid</option></select>
       <label>Paid hai to paisa kaise mila?</label><select id="dd-f-paidmode"><option>UPI</option><option>Cash</option></select>
+      <label>Order stage</label><select id="dd-f-stage"><option>New</option><option>Packed</option><option>Shipped</option><option>Delivered</option></select>
       <label>Delivery date</label><input id="dd-f-delivery" type="date">
       <label>Udhaar due date (optional)</label><input id="dd-f-due" type="date">
       <div class="msg" id="dd-rate-hint"></div>
@@ -103,6 +104,8 @@
       <div id="dd-due"></div>
       <button class="tpl" id="dd-reminder">💸 Udhaar reminder type karo (send aap dabayenge)</button>
       <button class="tpl" id="dd-repeat">🔁 Pichla order dobara bharo</button>
+      <button class="tpl" id="dd-stage-msg">🚚 Delivery status type karo (send aap dabayenge)</button>
+      <button class="tpl" id="dd-followup">👋 Follow-up message type karo (send aap dabayenge)</button>
       <div class="msg" id="dd-due-msg"></div>
     </div>
     <div class="card"><h3>Quick reply — click = type hoga, send aap dabayenge</h3>
@@ -140,8 +143,11 @@
       ? '<div class="order">⚠️ Ye unsaved number hai — pehle contact save karo, warna naam save hone par hisaab do jagah bat jayega.</div>'
       : (DD.ambiguousCustomer(state.orders, name)
         ? '<div class="order">⚠️ Is naam ke ek se zyada number mile — galat customer ka hisaab dikh sakta hai. Template me amount khud check karo.</div>' : '');
-    box.innerHTML = `<b>${escapeHtml(name)}</b> · ${mine.length} order` +
-      (pending ? ` · <span class="pending">${DD.formatINR(pending)} udhaar baki</span>` : ' · hisaab clear ✅');
+    const meta = DD.customerMetaFor(state.customerMeta, name);
+    box.innerHTML = `<b>${escapeHtml(name)}</b>${meta.tag ? ` (${escapeHtml(meta.tag)})` : ''} · ${mine.length} order` +
+      (pending ? ` · <span class="pending">${DD.formatINR(pending)} udhaar baki</span>` : ' · hisaab clear ✅') +
+      (meta.address || meta.pincode
+        ? `<div class="order">📍 ${escapeHtml(meta.address)}${meta.pincode ? ' — ' + escapeHtml(meta.pincode) : ''}</div>` : '');
     list.innerHTML = warn + withBal.slice(-4).reverse().map((o) =>
       `<div class="order">${escapeHtml(o.item)} — ${DD.formatINR(o.amount)}${o.balance > 0 ? ` · baki ${DD.formatINR(o.balance)}` : ''} · ${o.status} · ${(o.createdAt || '').slice(0, 10)}</div>`).join('');
     const dueEntry = DD.dueList(state.orders, state.payments, DD.todayISO(), state.settings.reminderDays)
@@ -256,6 +262,33 @@
     updateRateHint();
     $('dd-due-msg').textContent = `🔁 Pichla order bhar diya (${d.item} × ${d.qty} @ ${DD.formatINR(d.rate)}). Check karke "Order save karo" dabao.`;
   };
+  $('dd-stage-msg').onclick = async () => {
+    state = await DD.loadState();
+    const name = chatName() || $('dd-f-customer').value.trim();
+    const mine = (state.orders || []).map(DD.normalizeOrder).filter((o) =>
+      (o.customer || '').trim().toLowerCase() === name.trim().toLowerCase() &&
+      o.status !== 'Cancelled' && o.stage !== 'Delivered');
+    const latest = mine.sort((a, b) =>
+      String(a.createdAt || '').localeCompare(String(b.createdAt || ''))).pop();
+    if (!latest) { $('dd-due-msg').textContent = 'Is customer ka chal raha (undelivered) order nahi mila.'; return; }
+    $('dd-due-msg').textContent = insertIntoCompose(DD.stageMessage(latest, state.settings.shopName))
+      ? `🚚 Status (${latest.stage}) type ho gaya — check karke send aap dabaiye 👍`
+      : 'Chat ka message box nahi mila. Pehle chat kholiye.';
+  };
+  $('dd-followup').onclick = async () => {
+    state = await DD.loadState();
+    const name = chatName() || $('dd-f-customer').value.trim();
+    if (!name) { $('dd-due-msg').textContent = 'Pehle customer ki chat kholo.'; return; }
+    const f = DD.followUpList(state.orders, state.payments, state.customerMeta || {},
+      DD.todayISO(), state.settings.reminderDays);
+    const c = f.all.find((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase());
+    if (!c) { $('dd-due-msg').textContent = 'Ye customer abhi order book me nahi hai.'; return; }
+    const kind = c.risky ? 'risky' : c.isVip ? 'vip' : c.isRegular ? 'regular' : 'inactive';
+    $('dd-due-msg').textContent = insertIntoCompose(
+      DD.followUpMessage(c, state.settings.shopName, kind))
+      ? '👋 Follow-up type ho gaya — check karke send aap dabaiye 👍'
+      : 'Chat ka message box nahi mila. Pehle chat kholiye.';
+  };
   $('dd-toggle').onclick = async () => {
     const p = $('dd-panel');
     p.hidden = !p.hidden;
@@ -279,7 +312,7 @@
     const order = {
       id: DD.uid(), customer, phone: DD.normalizePhone($('dd-f-phone').value) || '',
       item, qty, rate, amount, payment,
-      status: payment === 'Paid' ? 'Paid' : 'Pending',
+      status: payment === 'Paid' ? 'Paid' : 'Pending', stage: $('dd-f-stage').value || 'New',
       deliveryDate: $('dd-f-delivery').value || '', dueDate: $('dd-f-due').value || '', note: $('dd-f-note').value.trim(),
       productId, createdAt: new Date().toISOString(),
     };

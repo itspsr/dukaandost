@@ -5,7 +5,7 @@
 <header>
   <img src="icons/icon48.png" alt="">
   <div><h1>DukaanDost</h1><p id="shopLine">Order book &amp; hisaab — sab data isi computer par, koi server nahi</p></div>
-  <span id="planBadge" class="badge">Free plan</span><span class="badge" title="Version">v0.4.0</span>
+  <span id="planBadge" class="badge">Free plan</span><span class="badge" title="Version">v0.5.0</span>
 </header>
 
 <div id="storageBanner" class="banner warn" hidden></div>
@@ -42,6 +42,9 @@
   <button data-tab="pending" class="tab">💸 Paisa Vasool (udhaar due)</button>
   <button data-tab="khata" class="tab">📕 Udhaar khata</button>
   <button data-tab="catalog" class="tab">🏷️ Catalog</button>
+  <button data-tab="delivery" class="tab">🚚 Delivery</button>
+  <button data-tab="munafa" class="tab">💰 Munafa <span class="pro">PRO</span></button>
+  <button data-tab="followup" class="tab">👋 Follow-up</button>
   <button data-tab="customers" class="tab">👥 Customers</button>
   <button data-tab="templates" class="tab">✍️ Quick replies</button>
   <button data-tab="settings" class="tab">⚙️ Settings &amp; Pro</button>
@@ -57,6 +60,7 @@
     <input id="aRate" type="number" min="0" step="any" placeholder="Rate ₹" required>
     <select id="aPayment"><option>COD</option><option>UPI</option><option>Paid</option></select>
     <select id="aPaidMode" title="Paid hai to paisa kaise mila?"><option>UPI</option><option>Cash</option></select>
+    <select id="aStage" title="Order stage"><option>New</option><option>Packed</option><option>Shipped</option><option>Delivered</option></select>
     <input id="aDelivery" type="date" title="Delivery date">
     <input id="aDue" type="date" title="Udhaar due date (optional)">
     <input id="aNote" placeholder="Note (optional)">
@@ -71,7 +75,7 @@
   <p id="aRateHint" class="msg"></p>
   <p id="orderMsg" class="msg"></p>
   <div class="tablewrap"><table id="ordersTable">
-    <thead><tr><th>Date</th><th>Customer</th><th>Item</th><th>Amount</th><th>Baki (udhaar)</th><th>Payment</th><th>Status</th><th>Delivery</th><th>Bill / QR / Payment / Repeat</th></tr></thead>
+    <thead><tr><th>Date</th><th>Customer</th><th>Item</th><th>Amount</th><th>Baki (udhaar)</th><th>Payment</th><th>Status</th><th>Delivery</th><th>Bill / Estimate / QR / Payment / Repeat / Return</th></tr></thead>
     <tbody></tbody>
   </table></div>
   <p id="emptyOrders" class="empty" hidden>Abhi koi order nahi hai. Upar se pehla order add karo, ya Settings me demo data daal ke dekho.</p>
@@ -127,11 +131,12 @@
     <input id="pStock" type="number" min="0" step="any" placeholder="Stock (optional)">
     <input id="pUnit" placeholder="Unit (piece/kg…)">
     <input id="pLowStock" type="number" min="0" step="any" placeholder="Low-stock alert (optional)">
+    <input id="pCost" type="number" min="0" step="any" placeholder="Kharid rate ₹ (Munafa ke liye, Pro)">
     <button class="primary" type="submit">+ Product add karo</button>
   </form>
   <p id="productMsg" class="msg"></p>
   <div class="tablewrap"><table id="productsTable">
-    <thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Alert kitne par</th><th></th></tr></thead>
+    <thead><tr><th>Product</th><th>Price</th><th>Kharid rate</th><th>Stock</th><th>Alert kitne par</th><th></th></tr></thead>
     <tbody></tbody>
   </table></div>
   <p id="emptyProducts" class="empty" hidden>Abhi catalog khali hai. Pehla product add karo.</p>
@@ -139,6 +144,61 @@
   <div id="kharidList"></div>
   <button id="copyKharid" class="primary">📋 Kharid list copy karo (supplier ko bhejne ke liye)</button>
   <span id="kharidMsg" class="msg"></span>
+</section>
+
+
+<section id="tab-delivery" class="panel" hidden>
+  <p class="hint">🚚 <b>Order pipeline:</b> New → Packed → Shipped → Delivered. Stage Orders tab se ya yahan se badlo. Status message copy karke customer ko bhejo — WhatsApp panel se ek tap me chat me type bhi hoga, <b>send aap dabayenge</b>.</p>
+  <h3>🔴 Late delivery</h3><div id="deliveryLate"></div>
+  <h3>🟠 Aaj ki delivery</h3><div id="deliveryToday"></div>
+  <h3>🟢 Aane wali delivery</h3><div id="deliveryUpcoming"></div>
+  <p id="deliveryMsg" class="msg"></p>
+</section>
+
+<section id="tab-munafa" class="panel" hidden>
+  <div id="munafaLocked" hidden>
+    <h3>💰 Munafa Meter <span class="pro">PRO</span></h3>
+    <p class="hint">Bikri to dikhti hai, lekin <b>asli munafa</b> kitna bacha? Catalog me har product ka kharid rate daalo, dukaan ka kharcha (delivery, packing, rent) likho — Munafa Meter din aur mahine ka sales, cost, kharcha aur asli munafa dikhayega.</p>
+    <p class="hint">⭐ Ye Pro feature hai (₹999/year). Checkout live hai — UPI/card se pay karo, license key email par aayegi. Settings &amp; Pro tab se upgrade karo.</p>
+    <button id="munafaGoPro" class="primary">⭐ Pro dekho — ₹999/year</button>
+  </div>
+  <div id="munafaBody" hidden>
+    <p class="hint">💰 <b>Munafa Meter:</b> sales − product cost (kharid rate × qty) − dukaan kharcha = asli munafa. Jis product ka kharid rate nahi dala, uska order alag se gin kar warning dikhegi — munafa zyada nahi dikhaya jayega.</p>
+    <div class="toolbar">
+      <button data-munafa-period="today" class="primary">Aaj</button>
+      <button data-munafa-period="month">Is mahine</button>
+      <span id="munafaPeriod" class="msg"></span>
+    </div>
+    <div class="cards">
+      <div class="card"><span>Bikri (sales)</span><strong id="mSales">₹0</strong><small id="mOrders"></small></div>
+      <div class="card"><span>Product cost</span><strong id="mCost">₹0</strong></div>
+      <div class="card"><span>Dukaan kharcha</span><strong id="mKharcha">₹0</strong><small id="mKharchaN"></small></div>
+      <div class="card"><span>Asli munafa</span><strong id="mMunafa">₹0</strong><small id="mMargin"></small></div>
+    </div>
+    <p id="munafaWarn" class="msg"></p>
+    <h3>Kharcha add karo</h3>
+    <form id="expenseForm" class="addform">
+      <input id="eDate" type="date" required>
+      <select id="eCategory"></select>
+      <input id="eAmount" type="number" min="1" step="any" placeholder="Amount ₹" required>
+      <input id="eNote" placeholder="Note (optional)">
+      <button class="primary" type="submit">+ Kharcha add karo</button>
+    </form>
+    <p id="expenseMsg" class="msg"></p>
+    <div class="tablewrap"><table id="expensesTable">
+      <thead><tr><th>Date</th><th>Category</th><th>Amount</th><th>Note</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p id="emptyExpenses" class="empty" hidden>Abhi koi kharcha entry nahi hai.</p>
+  </div>
+</section>
+
+<section id="tab-followup" class="panel" hidden>
+  <p class="hint">👋 <b>Follow-up list:</b> VIP/regular customer, 30+ din se order na karne wale, aur udhaar-risky (overdue) customer. Message copy karke ek-ek ko bhejo, ya WhatsApp panel se chat me type karo — <b>bulk/auto-send bilkul nahi hai</b>, send aap dabayenge.</p>
+  <h3>⭐ VIP / Regular</h3><div id="followVip"></div>
+  <h3>🕰️ 30+ din se order nahi</h3><div id="followInactive"></div>
+  <h3>🔴 Udhaar-risky (overdue)</h3><div id="followRisky"></div>
+  <p id="followMsg" class="msg"></p>
 </section>
 
 <section id="tab-customers" class="panel" hidden>
@@ -151,7 +211,7 @@
     <span id="mergeMsg" class="msg"></span>
   </div>
   <div class="tablewrap"><table id="customersTable">
-    <thead><tr><th>Customer</th><th>Phone</th><th>Orders</th><th>Kul kharid</th><th>Mil gaya</th><th>Udhaar baki</th><th>Aakhri order</th><th>Repeat</th></tr></thead>
+    <thead><tr><th>Customer</th><th>Phone</th><th>Address / Pincode / Tag</th><th>Orders</th><th>Kul kharid</th><th>Mil gaya</th><th>Udhaar baki</th><th>Aakhri order</th><th>Repeat</th></tr></thead>
     <tbody></tbody>
   </table></div>
   <p id="emptyCustomers" class="empty" hidden>Abhi koi customer nahi hai.</p>
@@ -185,6 +245,8 @@
     <div class="card2"><h3>⭐ DukaanDost Pro — ₹999/year</h3>
       <ul>
         <li>Unlimited orders (Free: mahine ke 20, uske baad bhi order save hota hai — sirf Pro features rukte hain)</li>
+        <li>💰 Munafa Meter — kharid rate + kharcha = asli munafa (din/mahina)</li>
+        <li>📄 Quotation / Estimate PDF (UPI QR ke saath, tax invoice se alag)</li>
         <li>Bill / Invoice PDF (GST + UPI QR ke saath)</li>
         <li>UPI QR dikhao — customer scan karke pay kare</li>
         <li>Unlimited catalog products (Free: 10)</li>
@@ -192,7 +254,7 @@
         <li>Excel (CSV) export + hisaab print</li>
         <li>Unlimited quick-reply templates</li>
       </ul>
-      <p class="hint">Free me bhi: udhaar khata, Paisa Vasool due list + manual reminder, din ka hisaab, ek-tap repeat order, customer-wise purana rate, kharid list, partial payment, backup/restore.</p>
+      <p class="hint">Free me bhi: udhaar khata, Paisa Vasool due list + manual reminder, din ka hisaab, ek-tap repeat order, customer-wise purana rate, kharid list, order pipeline + delivery list, customer follow-up list, return/exchange, address book, partial payment, backup/restore.</p>
       <div id="proBox">
         <button id="buyPro" class="primary">Pro kharido — ₹999/year</button>
         <p class="hint">Checkout live hai — UPI/card se pay karo, license key email par aayegi.</p>
@@ -231,7 +293,7 @@
   </div>
 </div>
 
-<footer>DukaanDost v0.4.0 · DukaanDost WhatsApp ya Meta se juda nahi hai. Koi bulk message, auto-send ya auto-reply nahi hai — har message aap khud bhejte hain. Data sirf is computer par rehta hai.</footer>
+<footer>DukaanDost v0.5.0 · DukaanDost WhatsApp ya Meta se juda nahi hai. Koi bulk message, auto-send ya auto-reply nahi hai — har message aap khud bhejte hain. Data sirf is computer par rehta hai.</footer>
 <script src="vendor/qrcode.js"></script>
 <script src="lib.js"></script><script src="app.js"></script>
 </body></html>

@@ -331,3 +331,121 @@ assert.strictEqual(oldBk.ok, true);
 assert.strictEqual(oldBk.data.orders[0].dueDate, '');
 assert.strictEqual(DD.dueList(oldBk.data.orders, [], '2026-12-30', 2)[0].state, 'overdue', 'old orders get computed due');
 console.log('V0.4 UNIT TESTS PASS');
+
+// ---------- v0.5.0: Munafa, pipeline, estimate, follow-up, return ----------
+const prods5 = [
+  { id: 'p1', name: 'Saree', price: 850, costRate: 550, stock: 10 },
+  { id: 'p2', name: 'Kurti', price: 700, stock: 5 }, // cost nahi dala
+];
+const orders5 = [
+  { id: 'o1', customer: 'Ramesh', item: 'Saree', qty: 2, rate: 850, amount: 1700, productId: 'p1', status: 'Paid', createdAt: '2026-12-31T10:00:00Z' },
+  { id: 'o2', customer: 'Sunita', item: 'kurti', qty: 1, rate: 700, amount: 700, status: 'Pending', createdAt: '2026-12-31T11:00:00Z' },
+  { id: 'o3', customer: 'Aman', item: 'Saree', qty: 1, rate: 850, amount: 850, productId: 'p1', status: 'Cancelled', createdAt: '2026-12-31T12:00:00Z' },
+  { id: 'o4', customer: 'Meena', item: 'Saree', qty: 1, rate: 850, amount: 850, productId: 'p1', status: 'Paid', createdAt: '2026-12-15T10:00:00Z' },
+];
+const exp5 = [
+  { id: 'e1', date: '2026-12-31', category: 'Delivery', amount: 200 },
+  { id: 'e2', date: '2026-12-31', category: 'Packing', amount: 100 },
+  { id: 'e3', date: '2026-12-10', category: 'Rent', amount: 5000 },
+];
+const mun = DD.munafaSummary(orders5, prods5, exp5, '2026-12-31', '2026-12-31');
+assert.strictEqual(mun.sales, 2400, 'cancelled + purana din bahar');
+assert.strictEqual(mun.cost, 1100, '2 x 550, kurti cost unknown');
+assert.strictEqual(mun.kharcha, 300);
+assert.strictEqual(mun.munafa, 1000, '2400-1100-300');
+assert.strictEqual(mun.unknownCostOrders, 1);
+assert.strictEqual(mun.unknownCostSales, 700);
+assert.strictEqual(mun.byCategory.Delivery, 200);
+const munMonth = DD.munafaSummary(orders5, prods5, exp5, '2026-12-01', '2026-12-31');
+assert.strictEqual(munMonth.sales, 3250);
+assert.strictEqual(munMonth.kharcha, 5300);
+assert.strictEqual(munMonth.munafa, 3250 - 1650 - 5300, 'mahine ka munafa negative bhi sahi');
+assert.strictEqual(DD.munafaSummary([], [], [], '2026-12-31', '2026-12-31').munafa, 0);
+
+// pipeline + delivery
+assert.strictEqual(DD.nextStage('New'), 'Packed');
+assert.strictEqual(DD.nextStage('Shipped'), 'Delivered');
+assert.strictEqual(DD.nextStage('Delivered'), 'Delivered');
+assert.strictEqual(DD.normalizeOrder({ status: 'Delivered', amount: 100 }).stage, 'Delivered', 'purana Delivered stage ban gaya');
+assert.strictEqual(DD.normalizeOrder({ status: 'Pending', amount: 100 }).stage, 'New');
+assert.strictEqual(DD.normalizeOrder({ status: 'Pending', stage: 'Packed', amount: 100 }).stage, 'Packed');
+const del = DD.deliveryList([
+  { id: 'd1', customer: 'A', item: 'Saree', amount: 850, status: 'Pending', stage: 'Packed', deliveryDate: '2026-12-29' },
+  { id: 'd2', customer: 'B', item: 'Kurti', amount: 700, status: 'Pending', stage: 'New', deliveryDate: '2026-12-31' },
+  { id: 'd3', customer: 'C', item: 'Suit', amount: 900, status: 'Pending', stage: 'New', deliveryDate: '2027-01-02' },
+  { id: 'd4', customer: 'D', item: 'Suit', amount: 900, status: 'Paid', stage: 'Delivered', deliveryDate: '2026-12-30' },
+  { id: 'd5', customer: 'E', item: 'Suit', amount: 900, status: 'Cancelled', stage: 'New', deliveryDate: '2026-12-30' },
+  { id: 'd6', customer: 'F', item: 'Suit', amount: 900, status: 'Pending', stage: 'New', deliveryDate: '' },
+], '2026-12-31');
+assert.deepStrictEqual(del.late.map((o) => o.id), ['d1']);
+assert.strictEqual(del.late[0].daysLate, 2);
+assert.deepStrictEqual(del.today.map((o) => o.id), ['d2']);
+assert.deepStrictEqual(del.upcoming.map((o) => o.id), ['d3']);
+const stageMsg = DD.stageMessage({ customer: 'Ramesh', item: 'Saree', stage: 'Shipped', deliveryDate: '2027-01-01', amount: 850 }, 'Sharma Store');
+assert.ok(stageMsg.includes('Ramesh') && stageMsg.includes('nikal gaya') && stageMsg.includes('2027-01-01'));
+
+// estimate PDF: tax invoice nahi, validity hai
+const estPdf = DD.buildInvoicePdf({
+  docType: 'estimate', validityDays: 7, validTill: '2027-01-07',
+  shopName: 'Sharma Store', date: '2026-12-31', customer: 'Ramesh',
+  items: [{ name: 'Saree', qty: 2, rate: 850 }], total: 1700, gstRate: 5,
+  upi: 'sharma@okhdfcbank', qrModules: null,
+});
+const estText = Buffer.from(estPdf).toString('latin1');
+assert.ok(estText.startsWith('%PDF'), 'estimate PDF banta hai');
+assert.ok(estText.includes('ESTIMATE / QUOTATION'));
+assert.ok(estText.includes('tax invoice nahi'));
+assert.ok(estText.includes('2027-01-07'));
+assert.ok(!estText.includes('CGST'), 'estimate me GST breakup nahi');
+
+// follow-up segmentation
+const fuOrders = [
+  ...Array.from({ length: 5 }, (_, i) => ({ id: 'v' + i, customer: 'VipWala', item: 'Saree', qty: 1, rate: 850, amount: 850, status: 'Paid', payment: 'Paid', createdAt: '2026-12-2' + i + 'T10:00:00Z' })),
+  { id: 'i1', customer: 'Purana', item: 'Kurti', qty: 1, rate: 700, amount: 700, status: 'Paid', payment: 'Paid', createdAt: '2026-11-15T10:00:00Z' },
+  { id: 'r1', customer: 'Risky', item: 'Suit', qty: 1, rate: 2000, amount: 2000, status: 'Pending', dueDate: '2026-12-20', createdAt: '2026-12-10T10:00:00Z' },
+  { id: 'n1', customer: 'Naya', item: 'T-shirt', qty: 1, rate: 333, amount: 333, status: 'Paid', payment: 'Paid', createdAt: '2026-12-30T10:00:00Z' },
+];
+const fu = DD.followUpList(fuOrders, [], { purana: { tag: 'VIP', address: 'MG Road', pincode: '110001' } }, '2026-12-31', 2);
+assert.ok(fu.vip.some((c) => c.name === 'VipWala'), '5 order = VIP');
+assert.ok(fu.vip.some((c) => c.name === 'Purana'), 'tag VIP');
+assert.ok(fu.inactive30.some((c) => c.name === 'Purana' && c.daysSince === 46));
+assert.ok(fu.risky.some((c) => c.name === 'Risky' && c.overdueDays === 11 && c.pending === 2000));
+assert.ok(!fu.inactive30.some((c) => c.name === 'Naya'));
+assert.strictEqual(DD.customerMetaFor({ purana: { address: 'MG Road', pincode: '110001', tag: 'VIP' } }, 'Purana').pincode, '110001');
+assert.ok(DD.followUpMessage({ name: 'Risky', pending: 2000 }, 'Sharma Store', 'risky').includes('₹2,000'));
+assert.ok(DD.followUpMessage({ name: 'Purana' }, 'Sharma Store', 'inactive').includes('Purana'));
+
+// return/exchange: stock + hisaab + refund
+const retOrder = { id: 'x1', customer: 'Ramesh', item: 'Saree', qty: 2, rate: 850, amount: 1700, productId: 'p1', status: 'Partial', createdAt: '2026-12-30T10:00:00Z' };
+const retPays = [{ id: 'rp1', orderId: 'x1', customer: 'Ramesh', amount: 1000, mode: 'UPI', date: '2026-12-30' }];
+const ret1 = DD.applyReturn(retOrder, retPays, prods5, { qty: 1, date: '2026-12-31' });
+assert.strictEqual(ret1.ok, true);
+assert.strictEqual(ret1.order.amount, 850);
+assert.strictEqual(ret1.order.qty, 1);
+assert.strictEqual(ret1.balance, 0, '1000 mila, 850 ka order, 150 refund ke baad clear');
+assert.strictEqual(ret1.refund, 150);
+assert.strictEqual(ret1.products.find((p) => p.id === 'p1').stock, 11, 'stock wapas');
+assert.strictEqual(DD.paidAmount(ret1.order, ret1.payments), 850, 'khata net sahi');
+const ret2 = DD.applyReturn(retOrder, [], prods5, { qty: 1, date: '2026-12-31' });
+assert.strictEqual(ret2.balance, 850, 'bina payment return: baki aadha');
+assert.strictEqual(ret2.refund, 0);
+const retFull = DD.applyReturn(retOrder, retPays, prods5, { qty: 5, date: '2026-12-31' });
+assert.strictEqual(retFull.order.qty, 0, 'qty order se zyada nahi');
+assert.strictEqual(retFull.order.amount, 0);
+assert.strictEqual(retFull.refund, 1000);
+assert.strictEqual(DD.normalizeOrder(retFull.order).amount, 0, 'full return reload par amount wapas nahi banta');
+assert.strictEqual(DD.applyReturn(retOrder, [], prods5, { qty: 0 }).ok, false);
+
+// backup v0.5 fields + purana backup migration
+const bk5 = DD.makeBackup({ orders: [], payments: [], products: [], templates: [],
+  expenses: exp5, customerMeta: { ramesh: { address: 'MG Road', pincode: '110001', tag: 'VIP' } }, settings: {} });
+assert.strictEqual(bk5.expenses.length, 3);
+const bk5v = DD.validateBackup(bk5, 1);
+assert.strictEqual(bk5v.ok, true);
+assert.strictEqual(bk5v.data.expenses.length, 3);
+assert.strictEqual(bk5v.data.customerMeta.ramesh.tag, 'VIP');
+const bkOld = DD.validateBackup({ app: 'DukaanDost', orders: [], settings: {} }, 1);
+assert.strictEqual(bkOld.ok, true, 'purana backup (bina expenses) restore hota hai');
+assert.deepStrictEqual(bkOld.data.expenses, []);
+assert.deepStrictEqual(bkOld.data.customerMeta, {});
+console.log('V0.5 UNIT TESTS PASS');

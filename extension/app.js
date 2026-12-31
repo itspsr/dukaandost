@@ -1,10 +1,12 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
+const num0 = (v) => Number(v) || 0;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let state = null;
 const pro = () => DD.isProActive(state.license);
-const TABS = ['orders', 'pending', 'khata', 'catalog', 'customers', 'templates', 'settings'];
+const TABS = ['orders', 'pending', 'khata', 'catalog', 'delivery', 'munafa', 'followup', 'customers', 'templates', 'settings'];
+let munafaPeriod = 'today';
 
 async function save() {
   try { await DD.saveState(state); }
@@ -85,6 +87,7 @@ function render() {
     $('cPendingN').textContent += ` · 💸 ${overdue.length} customer ka udhaar due/overdue hai (Paisa Vasool tab)`;
   }
   renderOrders(); renderPending(); renderKhata(); renderCatalog();
+  renderDelivery(); renderMunafa(); renderFollowup();
   renderCustomers(); renderTemplates(); renderSettings();
 }
 function renderDaily() {
@@ -95,6 +98,10 @@ function renderDaily() {
   $('dUpi').textContent = DD.formatINR(d.upiToday);
   $('dUdhaar').textContent = DD.formatINR(d.udhaarToday);
   $('dTop').textContent = d.topItem ? `${d.topItem.item} (${d.topItem.qty})` : '—';
+}
+function stageSelect(o) {
+  return `<select data-stage="${o.id}" title="Order stage">` + DD.STAGES.map((s) =>
+    `<option ${s === o.stage ? 'selected' : ''}>${s}</option>`).join('') + '</select>';
 }
 function statusSelect(o) {
   return `<select data-status="${o.id}">` + DD.STATUSES.map((s) =>
@@ -108,10 +115,12 @@ function orderRow(o) {
     <td>${DD.formatINR(o.amount)}</td>
     <td>${o.balance > 0 ? `<span class="low">${DD.formatINR(o.balance)}</span>` : '—'}</td>
     <td>${esc(o.payment)}</td>
-    <td><span class="st st-${o.status}">${o.status}</span> ${statusSelect(o)}</td>
+    <td><span class="st st-${o.status}">${o.status}</span> ${statusSelect(o)}<br>${stageSelect(o)}</td>
     <td>${esc(o.deliveryDate || '—')}</td>
     <td><div class="rowbtns">
       <button data-bill="${o.id}" title="Bill PDF (Pro)">🧾 Bill</button>
+      <button data-estimate="${o.id}" title="Quotation/Estimate PDF (Pro)">📄 Estimate</button>
+      <button data-return="${o.id}" title="Return / exchange entry">↩️ Return</button>
       <button data-qr="${o.id}" title="UPI QR dikhao (Pro)">📲 QR</button>
       <button data-pay="${o.id}" title="Payment add karo (khata)">💰 Payment</button>
       <button data-repeat="${o.id}" title="Ye order dobara (ek tap)">🔁 Repeat</button>
@@ -214,6 +223,7 @@ function renderCatalog() {
     const low = hasStock && Number(p.stock) <= pThr;
     return `<tr><td><b>${esc(p.name)}</b>${p.demo ? ' <small>(demo)</small>' : ''}</td>
       <td>${DD.formatINR(p.price)}${p.unit ? ` <small>/ ${esc(p.unit)}</small>` : ''}</td>
+      <td>${num0(p.costRate) > 0 ? DD.formatINR(p.costRate) : '<small>nahi dala</small>'}</td>
       <td>${hasStock ? `<span class="${low ? 'low' : ''}">${p.stock}${low ? ' ⚠️ kam hai' : ''}</span>` : '—'}</td>
       <td>${p.lowStock !== null && p.lowStock !== undefined && p.lowStock !== '' ? p.lowStock : thr + ' (default)'}</td>
       <td><button class="del" data-del-product="${p.id}" title="Hatao">🗑</button></td></tr>`;
@@ -231,12 +241,34 @@ function renderCatalog() {
 }
 function renderCustomers() {
   const rows = DD.customers(state.orders, state.payments);
-  $('customersTable').querySelector('tbody').innerHTML = rows.map((c) => `<tr>
-    <td><b>${esc(c.name)}</b></td><td>${esc((c.phones || []).join(', ') || '—')}</td><td>${c.orders}</td><td>${DD.formatINR(c.total)}</td>
+  $('customersTable').querySelector('tbody').innerHTML = rows.map((c) => {
+    const m = DD.customerMetaFor(state.customerMeta, c.name);
+    return `<tr>
+    <td><b>${esc(c.name)}</b></td><td>${esc((c.phones || []).join(', ') || '—')}</td>
+    <td><input data-meta-address="${esc(c.name)}" placeholder="Address" value="${esc(m.address)}" style="min-width:140px">
+      <input data-meta-pincode="${esc(c.name)}" placeholder="Pincode" value="${esc(m.pincode)}" style="width:80px">
+      <select data-meta-tag="${esc(c.name)}">
+        <option value="" ${!m.tag ? 'selected' : ''}>Tag nahi</option>
+        <option ${m.tag === 'Regular' ? 'selected' : ''}>Regular</option>
+        <option ${m.tag === 'VIP' ? 'selected' : ''}>VIP</option>
+      </select>
+      <button data-meta-save="${esc(c.name)}">Save</button></td><td>${c.orders}</td><td>${DD.formatINR(c.total)}</td>
     <td>${DD.formatINR(c.paid)}</td>
     <td>${c.pending ? `<span class="low">${DD.formatINR(c.pending)}</span>` : '—'}</td>
     <td>${(c.lastAt || '').slice(0, 10)}</td>
-    <td><button data-repeat-customer="${esc(c.name)}" title="Aakhri order dobara">🔁 Repeat</button></td></tr>`).join('');
+    <td><button data-repeat-customer="${esc(c.name)}" title="Aakhri order dobara">🔁 Repeat</button></td></tr>`; }).join('');
+  document.querySelectorAll('[data-meta-save]').forEach((b) => b.onclick = async () => {
+    const name = b.dataset.metaSave;
+    const key = name.trim().toLowerCase();
+    state.customerMeta = state.customerMeta || {};
+    state.customerMeta[key] = {
+      address: document.querySelector(`[data-meta-address="${CSS.escape(name)}"]`).value.trim(),
+      pincode: document.querySelector(`[data-meta-pincode="${CSS.escape(name)}"]`).value.trim(),
+      tag: document.querySelector(`[data-meta-tag="${CSS.escape(name)}"]`).value,
+    };
+    await save(); render();
+    $('mergeMsg').textContent = `✅ ${name} ka address/tag save ho gaya.`;
+  });
   document.querySelectorAll('[data-repeat-customer]').forEach((b) => b.onclick = () => {
     const last = DD.lastOrderFor(state.orders, b.dataset.repeatCustomer);
     if (last) fillRepeatForm(last);
@@ -249,6 +281,82 @@ function renderCustomers() {
       rows.map((c) => `<option value="${esc(c.name)}">${esc(c.name)} (${c.orders} order)</option>`).join('');
     if (cur && rows.some((c) => c.name === cur)) sel.value = cur;
   }
+}
+
+function deliveryRow(o) {
+  const late = o.daysLate > 0 ? ` <span class="low">🔴 ${o.daysLate} din late</span>` : '';
+  return `<div class="tpl"><b>${esc(o.customer)}</b> — ${esc(o.item)} × ${o.qty} · ${DD.formatINR(o.amount)}
+    · delivery ${esc(o.deliveryDate)}${late} · stage ${stageSelect(o)}
+    <button data-stage-msg="${o.id}">📋 Status message copy karo</button></div>`;
+}
+function renderDelivery() {
+  const d = DD.deliveryList(state.orders, DD.todayISO());
+  const empty = '<p class="empty">Koi nahi hai.</p>';
+  $('deliveryLate').innerHTML = d.late.length ? d.late.map(deliveryRow).join('') : empty;
+  $('deliveryToday').innerHTML = d.today.length ? d.today.map(deliveryRow).join('') : empty;
+  $('deliveryUpcoming').innerHTML = d.upcoming.length ? d.upcoming.map(deliveryRow).join('') : empty;
+  document.querySelectorAll('[data-stage-msg]').forEach((b) => b.onclick = () => {
+    const o = state.orders.find((x) => x.id === b.dataset.stageMsg);
+    if (o) copyText(DD.stageMessage(o, state.settings.shopName), $('deliveryMsg'));
+  });
+  bindOrderActions();
+}
+function renderMunafa() {
+  const isPro = pro();
+  $('munafaLocked').hidden = isPro;
+  $('munafaBody').hidden = !isPro;
+  if (!isPro) return;
+  const today = DD.todayISO();
+  const from = munafaPeriod === 'month' ? today.slice(0, 8) + '01' : today;
+  const m = DD.munafaSummary(state.orders, state.products, state.expenses || [], from, today);
+  $('munafaPeriod').textContent = munafaPeriod === 'month'
+    ? `Mahina: ${from} se ${today}` : `Aaj: ${today}`;
+  document.querySelectorAll('[data-munafa-period]').forEach((b) =>
+    b.classList.toggle('primary', b.dataset.munafaPeriod === munafaPeriod));
+  $('mSales').textContent = DD.formatINR(m.sales);
+  $('mOrders').textContent = `${m.orderCount} order`;
+  $('mCost').textContent = DD.formatINR(m.cost);
+  $('mKharcha').textContent = DD.formatINR(m.kharcha);
+  $('mKharchaN').textContent = m.expenseCount ? `${m.expenseCount} kharcha entry` : '';
+  $('mMunafa').textContent = DD.formatINR(m.munafa);
+  $('mMargin').textContent = m.sales > 0 ? `${m.marginPct}% margin` : '';
+  $('munafaWarn').textContent = m.unknownCostOrders
+    ? `⚠️ ${m.unknownCostOrders} order (${DD.formatINR(m.unknownCostSales)} bikri) ka kharid rate catalog me nahi hai — unki cost 0 mani gayi hai, asli munafa isse kam hoga. Catalog tab me kharid rate daal do.`
+    : '✅ Sab order ki cost gin li gayi hai.';
+  const rows = [...(state.expenses || [])].reverse();
+  $('expensesTable').querySelector('tbody').innerHTML = rows.map((e) => `<tr>
+    <td>${esc(e.date)}</td><td>${esc(e.category || '')}</td>
+    <td>${DD.formatINR(e.amount)}</td><td>${esc(e.note || '')}</td>
+    <td><button class="del" data-del-expense="${e.id}" title="Hatao">🗑</button></td></tr>`).join('');
+  $('emptyExpenses').hidden = rows.length > 0;
+  document.querySelectorAll('[data-del-expense]').forEach((b) => b.onclick = async () => {
+    state.expenses = (state.expenses || []).filter((x) => x.id !== b.dataset.delExpense);
+    await save(); render();
+  });
+}
+function followRow(c, kind, extra) {
+  return `<div class="tpl"><b>${esc(c.name)}</b>${c.tag ? ` <small>(${esc(c.tag)})</small>` : ''}
+    · ${c.orders} order · kul ${DD.formatINR(c.total)}${extra || ''}
+    <button data-follow="${esc(c.name)}" data-follow-kind="${kind}">📋 Follow-up message copy karo</button></div>`;
+}
+function renderFollowup() {
+  const f = DD.followUpList(state.orders, state.payments, state.customerMeta || {},
+    DD.todayISO(), state.settings.reminderDays);
+  const empty = '<p class="empty">Koi nahi hai.</p>';
+  const vipRows = [...f.vip.map((c) => followRow(c, 'vip')),
+    ...f.regular.map((c) => followRow(c, 'regular'))];
+  $('followVip').innerHTML = vipRows.length ? vipRows.join('') : empty;
+  $('followInactive').innerHTML = f.inactive30.length
+    ? f.inactive30.map((c) => followRow(c, 'inactive',
+        ` · aakhri order ${c.daysSince} din pehle`)).join('') : empty;
+  $('followRisky').innerHTML = f.risky.length
+    ? f.risky.map((c) => followRow(c, 'risky',
+        ` · <span class="low">${DD.formatINR(c.pending)} udhaar, ${c.overdueDays} din overdue</span>`)).join('') : empty;
+  document.querySelectorAll('[data-follow]').forEach((b) => b.onclick = () => {
+    const c = f.all.find((x) => x.name === b.dataset.follow);
+    if (c) copyText(DD.followUpMessage(c, state.settings.shopName, b.dataset.followKind),
+      $('followMsg'));
+  });
 }
 function renderTemplates() {
   $('templateList').innerHTML = state.templates.map((t, i) => `<div class="tpl">
@@ -308,6 +416,60 @@ async function makeBill(orderId) {
   download(new Blob([pdf], { type: 'application/pdf' }),
     `bill-${DD.billLabel(s.billPrefix, raw.billNo)}-${o.customer.replace(/\s+/g, '-')}.pdf`);
   $('orderMsg').textContent = `🧾 Bill No. ${DD.billLabel(s.billPrefix, raw.billNo)} ban gaya — download ho raha hai.`;
+}
+
+async function makeEstimate(orderId) {
+  if (!requirePro('Quotation / Estimate PDF')) return;
+  const raw = state.orders.find((x) => x.id === orderId);
+  if (!raw) return;
+  const o = DD.withBalance(raw, state.payments);
+  const s = state.settings;
+  const link = DD.buildUpiLink({
+    upi: s.upi, shopName: s.shopName, amount: o.amount,
+    note: `Estimate ${s.shopName}`,
+  });
+  const pdf = DD.buildInvoicePdf({
+    docType: 'estimate', validityDays: 7,
+    validTill: DD.addDays(DD.todayISO(), 7),
+    shopName: s.shopName, ownerName: s.ownerName, gstin: s.gstin, upi: s.upi,
+    date: DD.todayISO(), customer: o.customer,
+    items: [{ name: o.item, qty: o.qty, rate: o.rate }],
+    total: o.amount, gstRate: s.gstRate,
+    qrModules: link ? qrModules(link) : null,
+  });
+  window.__lastEstimatePdf = pdf; // smoke-test hook
+  download(new Blob([pdf], { type: 'application/pdf' }),
+    `estimate-${o.customer.replace(/\s+/g, '-')}.pdf`);
+  $('orderMsg').textContent = '📄 Estimate PDF ban gaya (7 din valid, tax invoice nahi hai) — download ho raha hai.';
+}
+function returnModal(orderId) {
+  const raw = state.orders.find((x) => x.id === orderId);
+  if (!raw) return;
+  const o = DD.withBalance(raw, state.payments);
+  openModal(`<h3>↩️ Return / Exchange</h3>
+    <p><b>${esc(o.customer)}</b> · ${esc(o.item)} × ${o.qty} @ ${DD.formatINR(o.rate)}<br>
+    Kul ${DD.formatINR(o.amount)} · Mila ${DD.formatINR(o.paidAmount)} · Baki ${DD.formatINR(o.balance)}</p>
+    <label>Kitni qty wapas aayi?</label><input id="retQty" type="number" min="1" step="any" max="${o.qty}" value="1">
+    <label>Type</label><select id="retKind"><option value="return">Return (paisa/hisaab adjust)</option><option value="exchange">Exchange (naya item alag order me add karo)</option></select>
+    <label>Refund mode (agar paisa wapas dena pada)</label><select id="retMode"><option>Cash</option><option>UPI</option><option>Bank</option></select>
+    <label>Note (optional)</label><input id="retNote" placeholder="Jaise: size galat tha">
+    <button id="retSave" class="primary">Return save karo</button>
+    <p id="retMsg" class="msg"></p>`);
+  $('retSave').onclick = async () => {
+    const res = DD.applyReturn(raw, state.payments, state.products, {
+      qty: Number($('retQty').value), kind: $('retKind').value,
+      refundMode: $('retMode').value, note: $('retNote').value.trim(),
+    });
+    if (!res.ok) { $('retMsg').textContent = res.error; return; }
+    const idx = state.orders.findIndex((x) => x.id === orderId);
+    state.orders[idx] = res.order;
+    state.payments = res.payments;
+    state.products = res.products;
+    await save(); closeModal(); render();
+    $('orderMsg').textContent = res.refund > 0
+      ? `↩️ Return save ho gaya. Customer ko ${DD.formatINR(res.refund)} refund dena hai (khata me entry ho gayi), stock wapas badh gaya.`
+      : `↩️ Return save ho gaya. Ab is order ka baki ${DD.formatINR(res.balance)} hai, stock wapas badh gaya.`;
+  };
 }
 function showQr(orderId) {
   if (!requirePro('UPI QR')) return;
@@ -414,7 +576,18 @@ function bindOrderActions() {
       await save(); render();
     };
   });
+  document.querySelectorAll('[data-stage]').forEach((sel) => {
+    sel.onchange = async () => {
+      const o = state.orders.find((x) => x.id === sel.dataset.stage);
+      if (!o) return;
+      o.stage = sel.value;
+      if (sel.value === 'Delivered' && o.status !== 'Paid' && o.status !== 'Partial') o.status = 'Delivered';
+      await save(); render();
+    };
+  });
   document.querySelectorAll('[data-bill]').forEach((b) => b.onclick = () => makeBill(b.dataset.bill));
+  document.querySelectorAll('[data-estimate]').forEach((b) => b.onclick = () => makeEstimate(b.dataset.estimate));
+  document.querySelectorAll('[data-return]').forEach((b) => b.onclick = () => returnModal(b.dataset.return));
   document.querySelectorAll('[data-qr]').forEach((b) => b.onclick = () => showQr(b.dataset.qr));
   document.querySelectorAll('[data-pay]').forEach((b) => b.onclick = () => paymentModal(b.dataset.pay));
   document.querySelectorAll('[data-repeat]').forEach((b) => b.onclick = () => {
@@ -454,6 +627,24 @@ async function init() {
   };
   for (const id of ['aCustomer', 'aItem']) $(id).addEventListener('input', updateRateHint);
   $('bannerBackup').onclick = () => { switchTab('settings'); doBackup(); };
+  $('eCategory').innerHTML = DD.EXPENSE_CATEGORIES.map((c) => `<option>${c}</option>`).join('');
+  $('eDate').value = DD.todayISO();
+  document.querySelectorAll('[data-munafa-period]').forEach((b) => b.onclick = () => {
+    munafaPeriod = b.dataset.munafaPeriod; renderMunafa();
+  });
+  $('munafaGoPro').onclick = () => switchTab('settings');
+  $('expenseForm').onsubmit = async (e) => {
+    e.preventDefault();
+    if (!pro()) { requirePro('Munafa Meter'); return; }
+    const amount = Number($('eAmount').value);
+    if (!(amount > 0)) { $('expenseMsg').textContent = 'Amount bharna zaroori hai.'; return; }
+    state.expenses = state.expenses || [];
+    state.expenses.push({ id: DD.uid(), date: $('eDate').value || DD.todayISO(),
+      category: $('eCategory').value, amount, note: $('eNote').value.trim() });
+    await save();
+    $('expenseMsg').textContent = '✅ Kharcha add ho gaya — munafa update ho gaya.';
+    e.target.reset(); $('eDate').value = DD.todayISO(); render();
+  };
 
   $('aProduct').onchange = () => {
     const p = state.products.find((x) => x.id === $('aProduct').value);
@@ -475,7 +666,7 @@ async function init() {
       phone: DD.normalizePhone($('aPhone').value) || '',
       item: $('aItem').value.trim(),
       qty, rate, amount: Math.round(qty * rate * 100) / 100, payment,
-      status: payment === 'Paid' ? 'Paid' : 'Pending',
+      status: payment === 'Paid' ? 'Paid' : 'Pending', stage: $('aStage').value || 'New',
       deliveryDate: $('aDelivery').value || '', dueDate: $('aDue').value || '', note: $('aNote').value.trim(),
       productId, createdAt: new Date().toISOString(),
     };
@@ -505,6 +696,7 @@ async function init() {
       stock: stockVal === '' ? null : Number(stockVal),
       unit: $('pUnit').value.trim(),
       lowStock: $('pLowStock').value === '' ? null : Number($('pLowStock').value),
+      costRate: $('pCost').value === '' ? null : Number($('pCost').value),
     });
     await save();
     $('productMsg').textContent = '✅ Product catalog me add ho gaya.';
@@ -561,6 +753,8 @@ async function init() {
       state.orders = res.data.orders;
       state.payments = res.data.payments;
       state.products = res.data.products;
+      state.expenses = res.data.expenses || [];
+      state.customerMeta = res.data.customerMeta || {};
       state.templates = res.data.templates;
       state.settings = res.data.settings;
       await save(); render();
@@ -646,10 +840,10 @@ async function init() {
     const today = new Date(); const iso = (d) => d.toISOString();
     const daysAgo = (n) => { const d = new Date(today); d.setDate(d.getDate() - n); return iso(d); };
     const demoProducts = [
-      { name: 'Neeli saree', price: 850, stock: 12, unit: 'piece' },
-      { name: 'Kurti set', price: 700, stock: 3, unit: 'piece' },
-      { name: 'Dupatta', price: 350, stock: 25, unit: 'piece' },
-      { name: 'T-shirt', price: 333, stock: null, unit: 'piece' },
+      { name: 'Neeli saree', price: 850, costRate: 550, stock: 12, unit: 'piece' },
+      { name: 'Kurti set', price: 700, costRate: 450, stock: 3, unit: 'piece' },
+      { name: 'Dupatta', price: 350, costRate: 200, stock: 25, unit: 'piece' },
+      { name: 'T-shirt', price: 333, costRate: 180, stock: null, unit: 'piece' },
     ].map((p) => ({ ...p, id: DD.uid(), demo: true }));
     const demo = [
       { customer: 'Ramesh Gupta', item: 'Neeli saree', qty: 1, rate: 850, amount: 850, payment: 'COD', status: 'Partial', deliveryDate: DD.todayISO(), dueDate: DD.todayISO(daysAgoDate(1)), note: 'Demo', createdAt: daysAgo(4) },
@@ -662,9 +856,15 @@ async function init() {
       { orderId: demo[1].id, customer: 'Sunita Devi', amount: 1400, mode: 'UPI', date: DD.todayISO(daysAgoDate(1)), note: 'Demo' },
     ].map((p) => ({ ...p, id: DD.uid(), demo: true }));
     function daysAgoDate(n) { const d = new Date(today); d.setDate(d.getDate() - n); return d; }
+    demo[0].stage = 'Packed'; demo[2].stage = 'Delivered'; demo[3].stage = 'New';
     state.products.push(...demoProducts);
     state.orders.push(...demo);
     state.payments.push(...demoPayments);
+    state.expenses = state.expenses || [];
+    state.expenses.push({ id: DD.uid(), date: DD.todayISO(), category: 'Delivery',
+      amount: 120, note: 'Demo kharcha', demo: true });
+    state.customerMeta = state.customerMeta || {};
+    state.customerMeta['ramesh gupta'] = { address: 'Demo: 12, MG Road', pincode: '110001', tag: 'Regular' };
     await save(); render();
     $('demoMsg').textContent = 'Demo data daal diya (4 order, 4 product, 1 partial payment).';
   };
@@ -672,6 +872,7 @@ async function init() {
     state.orders = state.orders.filter((o) => !o.demo);
     state.payments = state.payments.filter((p) => !p.demo);
     state.products = state.products.filter((p) => !p.demo);
+    state.expenses = (state.expenses || []).filter((e) => !e.demo);
     await save(); render();
     $('demoMsg').textContent = 'Demo data hata diya.';
   };

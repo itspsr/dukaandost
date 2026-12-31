@@ -11,7 +11,7 @@
 [![License: MIT](https://img.shields.io/github/license/itspsr/dukaandost?style=flat-square&color=green)](LICENSE)
 [![GitHub stars](https://img.shields.io/github/stars/itspsr/dukaandost?style=flat-square&color=yellow)](https://github.com/itspsr/dukaandost/stargazers)
 [![Last commit](https://img.shields.io/github/last-commit/itspsr/dukaandost?style=flat-square)](https://github.com/itspsr/dukaandost/commits/main)
-[![Version](https://img.shields.io/badge/version-0.4.0-blue?style=flat-square)](extension/manifest.json)
+[![Version](https://img.shields.io/badge/version-0.5.0-blue?style=flat-square)](extension/manifest.json)
 [![Chrome Extension](https://img.shields.io/badge/Chrome-Extension%20(MV3)-4285F4?style=flat-square&logo=googlechrome&logoColor=white)](extension/manifest.json)
 [![100% Local](https://img.shields.io/badge/data-100%25%20local-success?style=flat-square)](PRIVACY.md)
 [![Made in India](https://img.shields.io/badge/made%20in-India-FF9933?style=flat-square)](#)
@@ -36,7 +36,15 @@ Everything runs **100% locally** in your browser. No server, no account, no anal
 
 > **Hard rules built in:** ❌ no bulk messaging · ❌ no auto-send · ❌ no auto-reply · ❌ no contact scraping · ❌ no reading or storing message contents. Quick-reply templates only *insert* text into the compose box — the seller always presses send themselves. This keeps your WhatsApp number safe from bans.
 
-## 🆕 What's new in v0.4.0 — Top 5 seller features
+## 🆕 What's new in v0.5.0 — Munafa, delivery pipeline, estimate, follow-up, return
+- **💰 Munafa Meter (Pro)**: catalog me har product ka **kharid rate** daalo, dukaan ka kharcha (delivery, packing, rent…) likho — dashboard din/mahine ka sales, product cost, kharcha aur **asli munafa** dikhata hai. Jis product ka kharid rate nahi dala, uske order alag gin kar warning aati hai — munafa kabhi zyada nahi dikhaya jata. Free plan me locked teaser dikhta hai.
+- **🚚 Order pipeline + delivery list (Free)**: har order ka stage — New → Packed → Shipped → Delivered (payment status se alag, purana data safe). Delivery tab me late / aaj ki / aane wali delivery alag-alag; status message ek tap me copy, WhatsApp panel se chat me *type* hota hai — send seller dabata hai.
+- **📄 Quotation / Estimate PDF (Pro)**: order se ek click me estimate PDF — items qty × rate, total, 7 din validity, UPI QR. Upar saaf likha hota hai **"Ye tax invoice nahi hai"** — GST bill se alag.
+- **👋 Customer follow-up list (Free)**: VIP/regular customer (tag ya order count se), 30+ din se order na karne wale, aur udhaar-risky (overdue) customer — ek-ek ko Hinglish follow-up message copy/insert karo. Bulk/auto-send bilkul nahi.
+- **↩️ Return/Exchange + 📍 Address book (Free)**: return entry se stock wapas, order amount aur khata balance apne aap adjust; zyada payment mila tha to refund entry khata me ban jati hai. Customer ka address, pincode aur Regular/VIP tag Customers tab me save hota hai aur WhatsApp panel me dikhta hai.
+- v0.4.0 ke saare features (Paisa Vasool, repeat order, din ka hisaab, purana rate, kharid list) isme shaamil hain. Purana data safe, koi nayi permission nahi.
+
+## What's new in v0.4.0 — Top 5 seller features
 - **💸 Paisa Vasool (udhaar due list)**: har udhaar ki due date (order par set karo, warna default din Settings se), overdue customer sabse upar, WhatsApp panel se ek tap me polite Hinglish reminder chat me *type* hota hai (exact baki amount + due date ke saath) — send hamesha seller dabata hai. Due list + manual reminder **Free**; roz ki automatic notification **Pro**.
 - **🔁 Ek-tap repeat order**: customer ka pichla order ek tap me naya draft ban jata hai (item/qty/rate ready), save se pehle edit kar sakte ho. **Free.**
 - **🌙 Din ka hisaab**: aaj ke order, bikri, cash vs UPI mila, aaj ka udhaar, sabse zyada bika item — ek screen, ek tap me copy karke khud/partner ko bhejo. **Free.**
@@ -106,6 +114,10 @@ Everything runs **100% locally** in your browser. No server, no account, no anal
 | UPI QR modal + bill QR | — | ✅ |
 | Paisa Vasool due list + manual reminder | ✅ | ✅ |
 | Din ka hisaab + repeat order + purana rate + kharid list | ✅ | ✅ |
+| Order pipeline + delivery list | ✅ | ✅ |
+| Customer follow-up list + return/exchange + address book | ✅ | ✅ |
+| 💰 Munafa Meter (asli munafa) | — | ✅ |
+| 📄 Quotation / Estimate PDF | — | ✅ |
 | Automatic daily reminder notification | — | ✅ |
 | CSV / print export | — | ✅ |
 
@@ -152,7 +164,7 @@ No. Everything is stored locally in your browser. Use the free backup export to 
 Any small Indian seller taking orders on WhatsApp: kirana and general stores, clothing and saree sellers, home bakers and cloud kitchens, cosmetics and jewellery resellers, coaching institutes, salons, repair and service shops, and Instagram/Meesho sellers who close orders on WhatsApp.
 
 **Is it really free?**
-Yes — order book, khata, catalog (10 products), dashboard and backup are free. Pro (₹999/year) adds bill PDF, UPI QR, unlimited everything, automatic reminder notifications and export. Paisa Vasool due list, din ka hisaab, repeat order, purana rate aur kharid list Free me bhi hain.
+Yes — order book, khata, catalog (10 products), dashboard and backup are free. Pro (₹999/year) adds bill PDF, UPI QR, unlimited everything, automatic reminder notifications and export. Paisa Vasool due list, din ka hisaab, repeat order, purana rate, kharid list, delivery pipeline, follow-up list, return/exchange aur address book Free me bhi hain. Munafa Meter aur Estimate PDF Pro me hain.
 
 ## 🛠️ Tech stack
 
@@ -167,7 +179,8 @@ Yes — order book, khata, catalog (10 products), dashboard and backup are free.
 
 - [ ] Chrome Web Store launch
 - [x] Dodo Payments Pro checkout live (UPI/card, license key by email)
-- [ ] Profit report + top product / top customer charts
+- [x] Profit report (Munafa Meter, v0.5.0)
+- [ ] Top product / top customer charts
 - [ ] GST summary export for CA / Tally
 - [ ] Catalog PDF / price-list sharing
 - [ ] Hindi (Devanagari) invoice names
