@@ -24,7 +24,7 @@
       "run_at": "document_idle"
     }
   ],
-  "description": "WhatsApp Web order book for small sellers: munafa meter, udhaar due list, delivery pipeline, bill + estimate PDF, UPI QR, khata. No bulk, no auto-send. 100% local.",
+  "description": "WhatsApp Web order book for sellers: munafa meter, udhaar khata, delivery pipeline, bill PDF, UPI QR. No auto-send. 100% local.",
   "homepage_url": "https://itspsr.github.io/dukaandost/",
   "host_permissions": [
     "https://live.dodopayments.com/*"

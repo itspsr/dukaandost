@@ -3,7 +3,7 @@
 - **Name:** DukaanDost — WhatsApp Order Book & Hisaab
 - **Category:** Productivity / Tools
 - **Language:** English (Hindi UI labels inside)
-- **Summary (manifest):** WhatsApp Web order book for small sellers: munafa meter, udhaar due list, delivery pipeline, bill + estimate PDF, UPI QR, khata. No bulk, no auto-send. 100% local.
+- **Summary (manifest):** WhatsApp Web order book for sellers: munafa meter, udhaar khata, delivery pipeline, bill PDF, UPI QR. No auto-send. 100% local.
 
 ## Detailed description
 
