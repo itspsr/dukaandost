@@ -4,251 +4,168 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DukaanDost — WhatsApp Order Book, GST Bill PDF &amp; Udhaar Khata for Indian Sellers</title>
-<meta name="description" content="DukaanDost is a free, open-source Chrome extension that turns WhatsApp Web into your dukaan's order book: customer card beside every chat, product catalog &amp; stock, udhaar khata with partial payments, GST bill PDF with UPI QR, payment reminders and daily hisaab. 100% local — no bulk messaging, no auto-send, your data never leaves your computer.">
-<meta name="keywords" content="WhatsApp order management, WhatsApp Web CRM small business, GST invoice generator India, UPI QR bill, udhaar khata app, digital khata book, product catalog stock management, payment reminder, dukaan hisaab, kirana store software, Chrome extension WhatsApp sellers, open source billing software India">
+<meta name="description" content="Free open-source Chrome extension that turns WhatsApp Web into your dukaan's order book: customer card beside every chat, catalog &amp; stock, udhaar khata with partial payments, GST bill PDF with UPI QR, Munafa Meter and daily hisaab. 100% local — no bulk messaging, no auto-send.">
 <meta name="author" content="Pratik Kumar">
 <link rel="canonical" href="https://itspsr.github.io/dukaandost/">
+<link rel="icon" href="assets/icon.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="DukaanDost — WhatsApp Order Book, GST Bill PDF &amp; Udhaar Khata for Indian Sellers">
-<meta property="og:description" content="Free open-source Chrome extension for WhatsApp sellers: orders, catalog &amp; stock, udhaar khata, GST bill PDF with UPI QR, reminders, hisaab. 100% local, no bulk, no auto-send.">
+<meta property="og:description" content="Free open-source Chrome extension that turns WhatsApp Web into your dukaan's order book: customer card beside every chat, catalog &amp; stock, udhaar khata with partial payments, GST bill PDF with UPI QR, Munafa Meter and daily hisaab. 100% local — no bulk messaging, no auto-send.">
 <meta property="og:url" content="https://itspsr.github.io/dukaandost/">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="DukaanDost — WhatsApp Order Book &amp; Udhaar Khata">
-<meta name="twitter:description" content="WhatsApp Web par dukaan ka hisaab — orders, udhaar khata, GST bill PDF + UPI QR, catalog &amp; stock. Free, open source, 100% local.">
-<style>
-:root{--green:#075e54;--green2:#128c7e;--wa:#25d366;--ink:#14201c;--muted:#5b6b66;--bg:#f6f8f6;--card:#fff;--line:#e2eae5;--amber:#f59e0b;--pink:#ea4aaa}
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6}
-a{color:var(--green2);text-decoration:none}a:hover{text-decoration:underline}
-.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
-header{background:linear-gradient(135deg,var(--green),var(--green2) 60%,#1ebea5);color:#fff;padding:64px 0 56px;text-align:center}
-.logo{font-size:52px;line-height:1}
-h1{font-size:clamp(28px,5vw,44px);line-height:1.2;margin:14px auto 12px;max-width:820px}
-.tag{font-size:clamp(16px,2.4vw,20px);opacity:.94;max-width:720px;margin:0 auto}
-.badges{margin:22px 0 6px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.badges img{height:28px}
-.cta{margin-top:26px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-.btn{display:inline-block;padding:13px 26px;border-radius:999px;font-weight:700;font-size:16px}
-.btn-main{background:#fff;color:var(--green)}
-.btn-ghost{border:2px solid rgba(255,255,255,.85);color:#fff}
-.btn:hover{text-decoration:none;opacity:.92}
-.note{margin-top:14px;font-size:14px;opacity:.9}
-section{padding:52px 0 8px}
-h2{font-size:clamp(23px,3.6vw,32px);text-align:center;margin-bottom:8px}
-.sub{text-align:center;color:var(--muted);max-width:680px;margin:0 auto 30px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 2px 10px rgba(7,94,84,.05)}
-.card .ic{font-size:30px}
-.card h3{margin:8px 0 6px;font-size:19px}
-.card p{color:var(--muted);font-size:15px}
-.pro-tag{background:var(--amber);color:#fff;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;vertical-align:2px;letter-spacing:.04em}
-.free-tag{background:var(--wa);color:#06351f;font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;vertical-align:2px;letter-spacing:.04em}
-.rules{background:#fff7e8;border:1px solid #f3ddae;border-radius:16px;padding:24px 28px;max-width:860px;margin:0 auto}
-.rules h3{text-align:center;margin-bottom:8px}
-.rules p{color:#6b5518;text-align:center}
-table{width:100%;max-width:760px;margin:0 auto;border-collapse:collapse;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 10px rgba(7,94,84,.06)}
-th,td{padding:13px 18px;border-bottom:1px solid var(--line);text-align:left;font-size:15px}
-th{background:var(--green);color:#fff}
-td.c,th.c{text-align:center}
-tr:last-child td{border-bottom:none}
-.steps{max-width:760px;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px 30px}
-.steps ol{margin-left:20px}.steps li{margin:8px 0}
-code{background:#eef4f1;padding:2px 7px;border-radius:6px;font-size:14px;word-break:break-all}
-.faq{max-width:820px;margin:0 auto}
-.faq details{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:12px}
-.faq summary{font-weight:700;cursor:pointer}
-.faq p{color:var(--muted);margin-top:8px;font-size:15px}
-.support{text-align:center}
-.support .cta .btn-main{background:var(--pink);color:#fff}
-.support .cta .btn-alt{background:var(--green);color:#fff}
-footer{margin-top:56px;background:#0b2e29;color:#cfe3dd;padding:36px 0;text-align:center;font-size:14px}
-footer a{color:#8fe3c8}
-footer .links{margin:10px 0;display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
-</style>
+<meta property="og:image" content="https://itspsr.github.io/dukaandost/assets/promo.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header class="nav"><div class="wrap nav-in">
+<a class="brand" href="index.html"><span class="mark">🏪</span><span>DukaanDost<small>WhatsApp Order Book</small></span></a>
+<button class="menu-btn" aria-label="Menu">☰</button>
+<nav class="links"><a href="index.html#features">Features</a><a href="index.html#screenshots">Screenshots</a><a href="index.html#pricing">Pricing</a><a href="whatsapp-order-hisaab-udhaar-khata.html">Guide</a><a href="rescue.html">Order Rescue</a><a href="https://github.com/itspsr/dukaandost">GitHub</a><a class="btn btn-main btn-sm" href="https://chromewebstore.google.com/detail/ijmhacefdoggglkmmeicdimemmoejbfi">Add to Chrome — Free</a></nav>
+</div></header>
 
-<header>
-  <div class="wrap">
-    <div class="logo">🏪</div>
-    <h1>DukaanDost — WhatsApp Order Book, GST Bill PDF &amp; Udhaar Khata for Indian Sellers</h1>
-    <p class="tag">WhatsApp Web par dukaan ka hisaab. Order chat ke saath, udhaar khata saaf, bill ek click me — aur aapka data sirf aapke computer par.</p>
-    <div class="badges">
-      <a href="https://github.com/sponsors/itspsr"><img alt="GitHub Sponsors" src="https://img.shields.io/badge/Sponsor-%E2%99%A5%20GitHub%20Sponsors-ea4aaa?style=for-the-badge&amp;logo=githubsponsors&amp;logoColor=white"></a>
-      <a href="https://ko-fi.com/bharatboxcloud"><img alt="Ko-fi" src="https://img.shields.io/badge/Ko--fi-Support%20Development-FF5E5B?style=for-the-badge&amp;logo=kofi&amp;logoColor=white"></a>
-      <a href="https://buymeacoffee.com/Bharatboxcloud"><img alt="Buy Me a Coffee" src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=black"></a>
-    </div>
-    <div class="badges">
-      <img alt="Version 0.5.0" src="https://img.shields.io/badge/version-0.5.0-blue?style=flat-square">
-      <img alt="100% local data" src="https://img.shields.io/badge/data-100%25%20local-success?style=flat-square">
-      <img alt="MIT License" src="https://img.shields.io/github/license/itspsr/dukaandost?style=flat-square&amp;color=green">
-      <img alt="Made in India" src="https://img.shields.io/badge/made%20in-India-FF9933?style=flat-square">
-    </div>
-    <div class="cta">
-      <a class="btn btn-main" href="https://chromewebstore.google.com/detail/ijmhacefdoggglkmmeicdimemmoejbfi">⬇️ Add to Chrome — Free</a>
-      <a class="btn btn-ghost" href="https://github.com/itspsr/dukaandost">⭐ GitHub</a>
-      <a class="btn btn-ghost" href="#install">Install steps</a>
-    </div>
-    <p class="note"><a href="whatsapp-order-hisaab-udhaar-khata.html">Guide: WhatsApp par order ka hisaab aur udhaar khata kaise rakhein</a></p>
-    <p class="note">Live on the Chrome Web Store (v0.3.0; v0.5.0 store update review me jald) · Free plan, Pro ₹999/year (checkout live — pay by UPI/card)</p>
-  </div>
-</header>
-
-<section>
-  <div class="wrap">
-    <h2>Order WhatsApp par, hisaab kahaan?</h2>
-    <p class="sub">Kirana store, boutique, home baker, cosmetics reseller, coaching, repair shop — order chat me aata hai, payment pending reh jaata hai, follow-up bhool jaate hain, aur month-end hisaab paper notebook me atka rehta hai. DukaanDost isi ke liye bana hai.</p>
-    <div class="rules">
-      <h3>🛡️ Hard rules — aapka number safe</h3>
-      <p><strong>No bulk messaging · No auto-send · No auto-reply · No contact scraping · No message reading.</strong><br>
-      Quick-reply templates sirf text compose box me <em>insert</em> karte hain — send hamesha aap khud dabate hain. Isiliye WhatsApp ban ka risk nahi.</p>
-    </div>
-  </div>
+<main>
+<section class="hero"><div class="wrap hero-grid">
+<div>
+<span class="pill"><span class="dot"></span> v0.5.0 live on Chrome Web Store</span>
+<h1>Order WhatsApp par.<br><span class="grad">Hisaab DukaanDost par.</span></h1>
+<p class="lead">Chat ke saath customer card, udhaar khata saaf, GST bill ek click me UPI QR ke saath — aur aapka data sirf aapke computer par. Kirana, boutique, home baker, reseller — har chhote seller ke liye.</p>
+<div class="cta"><a class="btn btn-main" href="https://chromewebstore.google.com/detail/ijmhacefdoggglkmmeicdimemmoejbfi">⬇️ Add to Chrome — Free</a>
+<a class="btn btn-ghost" href="#screenshots">Screenshots dekho</a></div>
+<div class="trust"><span>Free plan, no card</span><span>100% local data</span><span>No bulk / auto-send</span><span>Open source (MIT)</span></div>
+<div class="badges">
+<img alt="Version 0.5.0" src="https://img.shields.io/badge/version-0.5.0-blue?style=flat-square">
+<img alt="100% local data" src="https://img.shields.io/badge/data-100%25%20local-success?style=flat-square">
+<img alt="MIT License" src="https://img.shields.io/github/license/itspsr/dukaandost?style=flat-square&amp;color=green">
+<img alt="Made in India" src="https://img.shields.io/badge/made%20in-India-FF9933?style=flat-square">
+</div>
+</div>
+<div class="hero-visual">
+<div class="float f1">💸 Paisa Vasool<small>Udhaar reminder, ek tap me</small></div>
+<div class="float f2">🧾 GST Bill + UPI QR<small>Scan karo, exact balance pay</small></div>
+<div class="stage"><div class="mock" aria-label="DukaanDost dashboard preview">
+<div class="mock-bar"><i></i><i></i><i></i></div>
+<div class="mock-title">🏪 Aaj ka Hisaab <em>● LIVE</em></div>
+<div class="stat-row">
+<div class="stat"><b data-count="12480" data-prefix="₹">₹0</b><span>Aaj ki bikri</span></div>
+<div class="stat"><b data-count="3250" data-prefix="₹">₹0</b><span>Udhaar baki</span></div>
+<div class="stat"><b data-count="18">0</b><span>Aaj ke order</span></div>
+</div>
+<div class="order"><div><b>Ramesh Gupta</b><small>Atta 10kg × 2 · Delivery aaj</small></div><span class="chip paid">PAID ₹1,180</span></div>
+<div class="order"><div><b>Sunita Devi</b><small>Saree × 1 · ₹350 mila</small></div><span class="chip part">Baki ₹550</span></div>
+<div class="order"><div><b>Imran Sheikh</b><small>Masala set × 4 · Packed</small></div><span class="chip pend">PENDING ₹960</span></div>
+<div class="order"><div><b>💰 Munafa Meter</b><small>Is mahine ka asli munafa</small></div><span class="chip paid">₹18,420</span></div>
+</div></div>
+</div>
+</div>
+<div class="wrap"><div class="marquee"><div class="marquee-track">
+<span>📒 Order Book</span><span>📖 Udhaar Khata</span><span>🧾 GST Bill PDF</span><span>📲 UPI QR</span><span>📦 Catalog &amp; Stock</span><span>💰 Munafa Meter</span><span>🚚 Delivery Pipeline</span><span>🔁 Repeat Order</span><span>🌙 Din Ka Hisaab</span><span>🔐 100% Local</span>
+<span>📒 Order Book</span><span>📖 Udhaar Khata</span><span>🧾 GST Bill PDF</span><span>📲 UPI QR</span><span>📦 Catalog &amp; Stock</span><span>💰 Munafa Meter</span><span>🚚 Delivery Pipeline</span><span>🔁 Repeat Order</span><span>🌙 Din Ka Hisaab</span><span>🔐 100% Local</span>
+</div></div></div>
 </section>
 
-<section>
-  <div class="wrap">
-    <h2>✨ Features</h2>
-    <p class="sub">Ek extension — order book, billing counter aur hisaab register, sab WhatsApp Web ke saath.</p>
-    <div class="grid">
-      <div class="card"><div class="ic">📒</div><h3>WhatsApp Web side panel</h3>
-        <p>Chat kholte hi customer card: purane orders, pending amount, udhaar balance. Quick order add — item, qty × rate, COD/UPI/Paid, delivery date. 5 Hinglish quick-reply templates (price list, UPI request, delivery time, order confirmed, payment reminder) variables ke saath — click = insert, send aap dabao.</p></div>
-      <div class="card"><div class="ic">🧾</div><h3>GST bill / invoice PDF <span class="pro-tag">PRO</span></h3>
-        <p>Ek click me bill PDF: shop name, GSTIN, sequential bill number, qty × rate, CGST/SGST split (0/5/12/18/28%), amount in words (lakh/crore), paid/balance — aur bill par <strong>UPI QR code printed</strong>, customer scan karke exact balance pay kare.</p></div>
-      <div class="card"><div class="ic">📲</div><h3>UPI QR &amp; payment link <span class="pro-tag">PRO</span></h3>
-        <p>"QR dikhao" modal exact balance amount ke saath. <code>{paylink}</code> template variable chat me UPI payment link insert karta hai. QR offline banta hai — koi server nahi.</p></div>
-      <div class="card"><div class="ic">📦</div><h3>Product catalog &amp; stock</h3>
-        <p>Product ek baar save karo — name, price, unit, stock. Order me catalog se quick-add, price auto-fill, stock auto-decrement, low-stock alert dashboard + popup par. Free: 10 products · Pro: unlimited.</p></div>
-      <div class="card"><div class="ic">📖</div><h3>Udhaar khata <span class="free-tag">FREE</span></h3>
-        <p>Har order ke against partial payments ka ledger — date, amount, mode, note. ₹900 udhaar, ₹350 mila, balance ₹550 saaf dikhta hai. Status auto: Pending → Partial → Paid. Customer-wise khata page full history ke saath.</p></div>
-      <div class="card"><div class="ic">📊</div><h3>Hisaab dashboard</h3>
-        <p>Aaj ki sale, pending total, month sale, aaj ki deliveries. Payment-pending list umar ke hisaab se — kis ka paisa kitne din se atka hai. Search, status filter, print-ready hisaab.</p></div>
-      <div class="card"><div class="ic">⏰</div><h3>Follow-up reminders <span class="pro-tag">PRO</span></h3>
-        <p>Roz notification: purane pending payments aur aaj ki deliveries ke liye. Payment maangna ab bhoolna nahi padega.</p></div>
-      <div class="card"><div class="ic">💾</div><h3>Backup / restore <span class="free-tag">FREE</span></h3>
-        <p>Saara data ek JSON file me export, kabhi bhi import. 7 din se backup purana ho to reminder. CSV export (Pro) Excel me saaf khulta hai.</p></div>
-      <div class="card"><div class="ic">🔐</div><h3>100% local &amp; private</h3>
-        <p>Orders, customers, products — sab sirf aapke browser me. No server, no account, no analytics, no ads. Messages kabhi read/store nahi hote. <a href="privacy.html">Privacy policy</a> padho.</p></div>
-    </div>
-  </div>
-</section>
+<section><div class="wrap">
+<p class="kicker">Problem</p><h2>Order chat me, hisaab copy par — wahi gadbad</h2>
+<p class="sub">Order WhatsApp par aata hai, payment pending reh jaata hai, follow-up bhool jaate hain, aur month-end hisaab paper notebook me atka rehta hai. DukaanDost isi ke liye bana hai.</p>
+<div class="rules reveal"><h3>🛡️ Hard rules — aapka number safe</h3>
+<div class="row"><span>✕ No bulk messaging</span><span>✕ No auto-send</span><span>✕ No auto-reply</span><span>✕ No contact scraping</span><span>✕ No message reading</span></div>
+<p>Quick-reply templates sirf text compose box me <em>insert</em> karte hain — send hamesha aap khud dabate hain. Isiliye WhatsApp ban ka risk nahi.</p></div>
+</div></section>
 
-<section>
-  <div class="wrap">
-        <h2>🆕 v0.5.0 — Munafa Meter, delivery pipeline, estimate, follow-up, return</h2>
-    <div class="grid">
-      <div class="card"><div class="ic">💰</div><h3>Munafa Meter <span class="pro-tag">PRO</span></h3>
-        <p>Product ka kharid rate + dukaan kharcha daalo — din/mahine ka <strong>asli munafa</strong> dikhega, sirf bikri nahi. Kharid rate na dala ho to warning ke saath gin kar dikhata hai.</p></div>
-      <div class="card"><div class="ic">🚚</div><h3>Order pipeline + delivery <span class="free-tag">FREE</span></h3>
-        <p>New → Packed → Shipped → Delivered. Late, aaj ki aur aane wali delivery alag list me. Status message ek tap me chat me type — send aap dabayenge.</p></div>
-      <div class="card"><div class="ic">📄</div><h3>Quotation / Estimate PDF <span class="pro-tag">PRO</span></h3>
-        <p>Order se pehle rate wala estimate PDF, 7 din validity aur UPI QR ke saath. Saaf likha hota hai: ye tax invoice nahi hai.</p></div>
-      <div class="card"><div class="ic">👋</div><h3>Customer follow-up <span class="free-tag">FREE</span></h3>
-        <p>VIP/regular, 30+ din se chup customer, aur udhaar-risky list. Ek-ek ko message bhejo — bulk/auto-send bilkul nahi.</p></div>
-      <div class="card"><div class="ic">↩️</div><h3>Return/Exchange + Address book <span class="free-tag">FREE</span></h3>
-        <p>Return se stock aur khata apne aap theek, refund entry bhi. Customer ka address, pincode aur VIP tag save — panel me dikhta hai.</p></div>
-    </div>
-    <h2>v0.4.0 — Top 5 seller features</h2>
-    <div class="grid">
-      <div class="card"><div class="ic">💸</div><h3>Paisa Vasool</h3>
-        <p>Udhaar due/overdue list — jiska paisa atka hai wo sabse upar. WhatsApp chat se ek tap me reminder type hota hai, exact baki amount ke saath. Send aap dabayenge, auto-send nahi.</p></div>
-      <div class="card"><div class="ic">🔁</div><h3>Ek-tap repeat order</h3>
-        <p>Customer ka pichla order ek tap me dobara — item, qty, rate ready. 2 minute ka kaam 5 second me.</p></div>
-      <div class="card"><div class="ic">🌙</div><h3>Din ka hisaab</h3>
-        <p>Aaj ke order, bikri, cash vs UPI, udhaar baki, sabse zyada bika item — ek screen, copy karke khud ko bhejo.</p></div>
-      <div class="card"><div class="ic">💡</div><h3>Customer-wise rate yaad</h3>
-        <p>Har customer ko item kis rate par diya tha, DukaanDost yaad rakhta hai — order banate hi purana rate aa jata hai.</p></div>
-      <div class="card"><div class="ic">🛒</div><h3>Stock alert + kharid list</h3>
-        <p>Stock kam hote hi alert, aur supplier ko bhejne wali ready kharid list ek tap me copy.</p></div>
-    </div>
-    <h2>🆓 Free vs ⭐ Pro</h2>
-    <p class="sub">Core order book hamesha free. Pro ₹999/year — <a href="https://checkout.dodopayments.com/buy/pdt_0NuwBRsyLn53tMveLrZmo?quantity=1">checkout live hai</a>, UPI/card se pay karo (Dodo Payments, merchant name FormReadyIndia dikhega); license key email par aayegi.</p>
-    <table>
-      <tr><th>Feature</th><th class="c">Free</th><th class="c">Pro ₹999/year</th></tr>
-      <tr><td>Orders</td><td class="c">20 / month</td><td class="c">Unlimited</td></tr>
-      <tr><td>Quick-reply templates</td><td class="c">5</td><td class="c">Unlimited</td></tr>
-      <tr><td>Product catalog</td><td class="c">10 products</td><td class="c">Unlimited</td></tr>
-      <tr><td>Udhaar khata + partial payments</td><td class="c">✅</td><td class="c">✅</td></tr>
-      <tr><td>Backup / restore</td><td class="c">✅</td><td class="c">✅</td></tr>
-      <tr><td>Hisaab dashboard</td><td class="c">✅</td><td class="c">✅</td></tr>
-      <tr><td>GST bill / invoice PDF</td><td class="c">—</td><td class="c">✅</td></tr>
-      <tr><td>UPI QR modal + bill QR</td><td class="c">—</td><td class="c">✅</td></tr>
-      <tr><td>Payment &amp; delivery reminders</td><td class="c">—</td><td class="c">✅</td></tr>
-      <tr><td>Order pipeline + delivery list</td><td class="c">✅</td><td class="c">✅</td></tr>
-      <tr><td>Follow-up list + return/exchange + address book</td><td class="c">✅</td><td class="c">✅</td></tr>
-      <tr><td>💰 Munafa Meter (asli munafa)</td><td class="c">—</td><td class="c">✅</td></tr>
-      <tr><td>📄 Quotation / Estimate PDF</td><td class="c">—</td><td class="c">✅</td></tr>
-      <tr><td>CSV / print export</td><td class="c">—</td><td class="c">✅</td></tr>
-    </table>
-  </div>
-</section>
+<section id="features"><div class="wrap">
+<p class="kicker">Features</p><h2>Ek extension — order book, billing counter, hisaab register</h2>
+<p class="sub">v0.5.0 ke saath Munafa Meter, delivery pipeline, estimate PDF, follow-up aur return/exchange bhi aa gaya.</p>
+<div class="grid"><div class="card reveal"><div class="ic">📒</div><h3>WhatsApp Web side panel</h3><p>Chat kholte hi customer card: purane orders, pending amount, udhaar balance. Quick order add — item, qty × rate, COD/UPI/Paid, delivery date. Hinglish quick-reply templates variables ke saath — click = insert, send aap dabao.</p></div><div class="card reveal"><div class="ic">🧾</div><h3>GST bill / invoice PDF <span class="tag pro">PRO</span></h3><p>Ek click me bill PDF: shop name, GSTIN, sequential bill number, CGST/SGST split (0/5/12/18/28%), amount in words (lakh/crore), paid/balance — aur bill par <strong>UPI QR printed</strong>, customer scan karke exact balance pay kare.</p></div><div class="card reveal"><div class="ic">📲</div><h3>UPI QR &amp; payment link <span class="tag pro">PRO</span></h3><p>“QR dikhao” modal exact balance amount ke saath. <code>{paylink}</code> variable chat me UPI payment link insert karta hai. QR offline banta hai — koi server nahi.</p></div><div class="card reveal"><div class="ic">📦</div><h3>Product catalog &amp; stock</h3><p>Product ek baar save karo — name, price, unit, stock. Order me quick-add, price auto-fill, stock auto-decrement, low-stock alert. Free: 10 products · Pro: unlimited.</p></div><div class="card reveal"><div class="ic">📖</div><h3>Udhaar khata <span class="tag free">FREE</span></h3><p>Har order ke against partial payments ka ledger — date, amount, mode, note. ₹900 udhaar, ₹350 mila, balance ₹550 saaf dikhta hai. Status auto: Pending → Partial → Paid.</p></div><div class="card reveal"><div class="ic">📊</div><h3>Hisaab dashboard</h3><p>Aaj ki sale, pending total, month sale, aaj ki deliveries. Payment-pending list umar ke hisaab se — kis ka paisa kitne din se atka hai. Search, filter, print-ready hisaab.</p></div><div class="card reveal"><div class="ic">💰</div><h3>Munafa Meter <span class="tag pro">PRO</span></h3><p>Product ka kharid rate + dukaan kharcha daalo — din/mahine ka <strong>asli munafa</strong> dikhega, sirf bikri nahi. Kharid rate missing ho to warning ke saath gin kar dikhata hai.</p></div><div class="card reveal"><div class="ic">🚚</div><h3>Order pipeline + delivery <span class="tag free">FREE</span></h3><p>New → Packed → Shipped → Delivered. Late, aaj ki aur aane wali delivery alag list me. Status message ek tap me chat me type — send aap dabayenge.</p></div><div class="card reveal"><div class="ic">📄</div><h3>Quotation / Estimate PDF <span class="tag pro">PRO</span></h3><p>Order se pehle rate wala estimate PDF, 7 din validity aur UPI QR ke saath. Saaf likha hota hai: ye tax invoice nahi hai.</p></div><div class="card reveal"><div class="ic">👋</div><h3>Customer follow-up <span class="tag free">FREE</span></h3><p>VIP/regular, 30+ din se chup customer, aur udhaar-risky list. Ek-ek ko message bhejo — bulk/auto-send bilkul nahi.</p></div><div class="card reveal"><div class="ic">↩️</div><h3>Return/Exchange + Address book <span class="tag free">FREE</span></h3><p>Return se stock aur khata apne aap theek, refund entry bhi. Customer ka address, pincode aur VIP tag save — panel me dikhta hai.</p></div><div class="card reveal"><div class="ic">🔐</div><h3>100% local &amp; private</h3><p>Orders, customers, products — sab sirf aapke browser me. No server, no account, no analytics, no ads. Messages kabhi read/store nahi hote. <a href="privacy.html">Privacy policy</a> padho.</p></div></div>
+</div></section>
 
-<section id="install">
-  <div class="wrap">
-    <h2>🚀 Install</h2>
-    <p class="sub">Sabse easy: <a href="https://chromewebstore.google.com/detail/ijmhacefdoggglkmmeicdimemmoejbfi">Chrome Web Store se Add to Chrome — free</a>. Ya GitHub se developer mode me install karo — 2 minute lagte hain.</p>
-    <div class="steps">
-      <ol>
-        <li>Repo clone karo: <code>git clone https://github.com/itspsr/dukaandost.git</code></li>
-        <li>Icons generate karo: <code>python3 tools/make_icons.py</code></li>
-        <li><code>chrome://extensions</code> kholo → <strong>Developer mode</strong> on → <strong>Load unpacked</strong> → <code>extension/</code> folder select karo</li>
-        <li><a href="https://web.whatsapp.com">WhatsApp Web</a> kholo — 📒 DukaanDost button bottom-right me dikhega</li>
-        <li>Extension icon → <strong>Dashboard</strong> me hisaab, catalog, khata, settings</li>
-        <li>Settings me shop name aur UPI ID daalo — pehla order add karo 🎉</li>
-      </ol>
-    </div>
-  </div>
-</section>
+<section id="screenshots"><div class="wrap">
+<p class="kicker">Screenshots</p><h2>Asli extension, asli screens</h2>
+<p class="sub">Koi mockup nahi — ye wahi screens hain jo Chrome me install karne par dikhengi.</p>
+<div class="shots">
+<figure class="shot reveal"><img src="assets/dashboard.png" alt="DukaanDost hisaab dashboard" loading="lazy"><figcaption><b>📊 Hisaab Dashboard</b><span>Aaj ki bikri, pending, deliveries — ek screen par.</span></figcaption></figure>
+<figure class="shot reveal"><img src="assets/panel.png" alt="DukaanDost WhatsApp Web side panel" loading="lazy"><figcaption><b>📒 WhatsApp Side Panel</b><span>Chat ke saath customer card aur quick order.</span></figcaption></figure>
+<figure class="shot reveal"><img src="assets/khata.png" alt="DukaanDost udhaar khata" loading="lazy"><figcaption><b>📖 Udhaar Khata</b><span>Partial payments ke saath saaf baki balance.</span></figcaption></figure>
+<figure class="shot reveal"><img src="assets/catalog.png" alt="DukaanDost product catalog and stock" loading="lazy"><figcaption><b>📦 Catalog &amp; Stock</b><span>Price auto-fill, stock auto-decrement, low-stock alert.</span></figcaption></figure>
+</div>
+</div></section>
 
-<section>
-  <div class="wrap">
-    <h2>❓ Sawal-jawab</h2>
-    <p class="sub"></p>
-    <div class="faq">
-      <details><summary>Kya ye WhatsApp bulk message sender hai?</summary>
-        <p>Nahi — jaan-bujh kar nahi. Bulk sending, auto-send aur auto-reply se number ban hota hai. DukaanDost sirf template text compose box me insert karta hai; send aap khud dabate hain, har baar.</p></details>
-      <details><summary>GST bill UPI QR ke saath ban sakta hai?</summary>
-        <p>Haan (Pro). Ek click me bill PDF — GSTIN, CGST/SGST split, amount in words, paid/balance, aur exact balance ka scannable UPI QR bill par printed.</p></details>
-      <details><summary>Udhaar khata kaise kaam karta hai?</summary>
-        <p>Har order par multiple payments record hote hain. Customer ko ₹900 dena hai, ₹350 de diya — khata ₹550 balance dikhata hai, status Pending → Partial → Paid auto badalta hai.</p></details>
-      <details><summary>Mera data kisi server par jaata hai?</summary>
-        <p>Nahi. Sab kuch aapke browser ke local storage me rehta hai. Free backup export se JSON copy apne paas rakho. Pro me sirf license key Dodo Payments ko jaati hai verification ke liye — orders/customers kabhi nahi.</p></details>
-      <details><summary>Ye kis ke liye hai?</summary>
-        <p>Har chhota Indian seller jo WhatsApp par order leta hai: kirana/general store, clothing/saree seller, home baker/cloud kitchen, cosmetics/jewellery reseller, coaching institute, salon, repair/service shop, Instagram/Meesho seller.</p></details>
-      <details><summary>Sach me free hai?</summary>
-        <p>Haan — order book, khata, catalog (10 products), dashboard aur backup free hai. Pro (₹999/year) bill PDF, UPI QR, unlimited sab, reminders aur export deta hai. Pro checkout live hai — UPI/card se pay karke license key email par mil jayegi.</p></details>
-    </div>
-  </div>
-</section>
+<section id="pricing"><div class="wrap">
+<p class="kicker">Pricing</p><h2>Core order book hamesha free</h2>
+<p class="sub">Pro checkout live hai — UPI/card se pay karo (Dodo Payments, merchant name FormReadyIndia dikhega), license key email par aayegi. 7-day refund.</p>
+<div class="price-grid">
+<div class="plan reveal"><h3>🆓 Free</h3><div class="amt">₹0</div><p class="per">hamesha ke liye · koi card nahi</p>
+<ul><li>20 orders / month</li><li>5 quick-reply templates</li><li>10 catalog products</li><li>Udhaar khata + partial payments</li><li>Order pipeline + delivery list</li><li>Follow-up + return/exchange</li><li>Hisaab dashboard + backup/restore</li>
+<li class="no">GST bill PDF / UPI QR</li><li class="no">Munafa Meter / Estimate PDF</li></ul>
+<a class="btn btn-ghost" href="https://chromewebstore.google.com/detail/ijmhacefdoggglkmmeicdimemmoejbfi">Free install karo</a></div>
+<div class="plan hot reveal"><span class="pop">⭐ PRO</span><h3>⭐ Pro</h3><div class="amt">₹999</div><p class="per">per year · 2 devices · 7-day refund</p>
+<ul><li>Unlimited orders, templates, catalog</li><li>GST bill / invoice PDF + UPI QR</li><li>Quotation / Estimate PDF</li><li>💰 Munafa Meter — asli munafa</li><li>Payment &amp; delivery reminders</li><li>CSV / print export</li><li>Free plan ki sab cheezein</li></ul>
+<a class="btn btn-main" href="https://checkout.dodopayments.com/buy/pdt_0NuwBRsyLn53tMveLrZmo?quantity=1">Pro lo — UPI / Card</a></div>
+</div>
+<table>
+<tr><th>Feature</th><th class="c">Free</th><th class="c">Pro ₹999/year</th></tr>
+<tr><td>Orders</td><td class="c">20 / month</td><td class="c">Unlimited</td></tr>
+<tr><td>Udhaar khata + partial payments</td><td class="c">✅</td><td class="c">✅</td></tr>
+<tr><td>Order pipeline, follow-up, return</td><td class="c">✅</td><td class="c">✅</td></tr>
+<tr><td>GST bill PDF + UPI QR</td><td class="c">—</td><td class="c">✅</td></tr>
+<tr><td>Munafa Meter + Estimate PDF</td><td class="c">—</td><td class="c">✅</td></tr>
+<tr><td>Reminders + CSV/print export</td><td class="c">—</td><td class="c">✅</td></tr>
+</table>
+</div></section>
 
-<section class="support">
-  <div class="wrap">
-    <h2>♥ Support DukaanDost</h2>
-    <p class="sub">DukaanDost free, open source hai aur India me chhote sellers ke liye independently bana hai. Agar ye aapka time bachaye ya pending payment recover karaye, development support karo — har contribution ise free aur private rakhta hai.</p>
-    <div class="cta">
-      <a class="btn btn-main" href="https://github.com/sponsors/itspsr">♥ GitHub Sponsors</a>
-      <a class="btn btn-alt" href="https://ko-fi.com/bharatboxcloud">Ko-fi</a>
-      <a class="btn btn-alt" href="https://buymeacoffee.com/Bharatboxcloud">Buy Me a Coffee</a>
-    </div>
-    <p class="sub" style="margin-top:18px">⭐ <a href="https://github.com/itspsr/dukaandost">GitHub par star</a> karna bhi support hai — doosre sellers ko dhundhne me madad milti hai.</p>
-  </div>
-</section>
+<section id="install"><div class="wrap">
+<p class="kicker">Install</p><h2>2 minute me shuru karo</h2>
+<p class="sub">Sabse easy: Chrome Web Store se ek click. Developer mode wala raasta bhi hai, open source hai.</p>
+<div class="steps">
+<div class="step reveal"><div class="n">1</div><div><b>Chrome Web Store se install karo</b><p><a href="https://chromewebstore.google.com/detail/ijmhacefdoggglkmmeicdimemmoejbfi">Add to Chrome — Free</a> dabao. Ya GitHub se: <code>git clone https://github.com/itspsr/dukaandost.git</code> → <code>chrome://extensions</code> → Developer mode → Load unpacked → <code>extension/</code> folder.</p></div></div>
+<div class="step reveal"><div class="n">2</div><div><b>WhatsApp Web kholo</b><p><a href="https://web.whatsapp.com">web.whatsapp.com</a> par 📒 DukaanDost button bottom-right me dikhega. Chat kholo, customer card saath me.</p></div></div>
+<div class="step reveal"><div class="n">3</div><div><b>Shop setup karo</b><p>Extension icon → Dashboard → Settings me shop name aur UPI ID daalo. Catalog me apne top products add karo.</p></div></div>
+<div class="step reveal"><div class="n">4</div><div><b>Pehla order likho 🎉</b><p>Chat se quick order add karo, udhaar entry banao, aur din ke end me “Din ka hisaab” dekho. Backup export lena mat bhoolna.</p></div></div>
+</div>
+</div></section>
 
-<footer>
-  <div class="wrap">
-    <p><strong>DukaanDost</strong> — WhatsApp order book, GST bill PDF &amp; udhaar khata for Indian sellers · Beta v0.2.0</p>
-    <div class="links">
-      <a href="https://github.com/itspsr/dukaandost">GitHub</a>
-      <a href="privacy.html">Privacy</a>
-      <a href="terms.html">Terms</a>
-      <a href="refund.html">Refund</a>
-      <a href="mailto:sirpratik8826@gmail.com">sirpratik8826@gmail.com</a>
-    </div>
-    <p>DukaanDost is not affiliated with, endorsed by, or connected to WhatsApp or Meta. WhatsApp is a trademark of Meta Platforms, Inc.<br>
-    Built with AI-assisted development · Open source (MIT)</p>
-    <p style="margin-top:10px">© 2026 Pratik Kumar · Made with ♥ in India</p>
-  </div>
-</footer>
+<section><div class="wrap">
+<p class="kicker">FAQ</p><h2>Sawal-jawab</h2><p class="sub"></p>
+<div class="faq">
+<details><summary>Kya ye WhatsApp bulk message sender hai?</summary><p>Nahi — jaan-bujh kar nahi. Bulk sending, auto-send aur auto-reply se number ban hota hai. DukaanDost sirf template text compose box me insert karta hai; send aap khud dabate hain, har baar.</p></details>
+<details><summary>GST bill UPI QR ke saath ban sakta hai?</summary><p>Haan (Pro). Ek click me bill PDF — GSTIN, CGST/SGST split, amount in words, paid/balance, aur exact balance ka scannable UPI QR bill par printed.</p></details>
+<details><summary>Udhaar khata kaise kaam karta hai?</summary><p>Har order par multiple payments record hote hain. Customer ko ₹900 dena hai, ₹350 de diya — khata ₹550 balance dikhata hai, status Pending → Partial → Paid auto badalta hai.</p></details>
+<details><summary>Mera data kisi server par jaata hai?</summary><p>Nahi. Sab kuch aapke browser ke local storage me rehta hai. Pro me sirf license key Dodo Payments ko jaati hai verification ke liye — orders/customers kabhi nahi.</p></details>
+<details><summary>Ye kis ke liye hai?</summary><p>Har chhota Indian seller jo WhatsApp par order leta hai: kirana/general store, clothing/saree seller, home baker/cloud kitchen, cosmetics/jewellery reseller, coaching institute, salon, repair/service shop, Instagram/Meesho seller.</p></details>
+<details><summary>Sach me free hai?</summary><p>Haan — order book, khata, catalog (10 products), dashboard aur backup free hai. Pro (₹999/year) bill PDF, UPI QR, unlimited sab, reminders, Munafa Meter aur export deta hai.</p></details>
+</div>
+</div></section>
 
+<section><div class="wrap"><div class="bigcta reveal">
+<h2>Aaj se hisaab saaf rakho 🏪</h2>
+<p class="sub" style="margin-bottom:8px">Free install karo, pehla order likho, aur month-end ki copy wali tension khatam karo.</p>
+<div class="cta"><a class="btn btn-main" href="https://chromewebstore.google.com/detail/ijmhacefdoggglkmmeicdimemmoejbfi">⬇️ Add to Chrome — Free</a>
+<a class="btn btn-ghost" href="https://github.com/itspsr/dukaandost">⭐ GitHub par star karo</a></div>
+<p style="margin-top:20px;color:var(--muted);font-size:14px">Support: <a href="https://github.com/sponsors/itspsr">GitHub Sponsors</a> · <a href="https://ko-fi.com/bharatboxcloud">Ko-fi</a> · <a href="https://buymeacoffee.com/Bharatboxcloud">Buy Me a Coffee</a></p>
+</div></div></section>
+</main>
+<footer><div class="wrap">
+<div class="foot-grid">
+<div><a class="brand" href="index.html"><span class="mark">🏪</span><span>DukaanDost<small>WhatsApp Order Book</small></span></a>
+<p class="foot-about">WhatsApp Web par dukaan ka hisaab — order book, udhaar khata, GST bill PDF with UPI QR, catalog &amp; stock. Free, open source, 100% local. Made in India for small sellers.</p>
+<div class="badges"><a href="https://github.com/sponsors/itspsr"><img alt="GitHub Sponsors" src="https://img.shields.io/badge/Sponsor-%E2%99%A5%20GitHub%20Sponsors-ea4aaa?style=for-the-badge&amp;logo=githubsponsors&amp;logoColor=white"></a>
+<a href="https://ko-fi.com/bharatboxcloud"><img alt="Ko-fi" src="https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=for-the-badge&amp;logo=kofi&amp;logoColor=white"></a>
+<a href="https://buymeacoffee.com/Bharatboxcloud"><img alt="Buy Me a Coffee" src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=black"></a></div></div>
+<div><h4>Product</h4><ul>
+<li><a href="index.html#features">Features</a></li><li><a href="index.html#screenshots">Screenshots</a></li>
+<li><a href="index.html#pricing">Free vs Pro</a></li><li><a href="index.html#install">Install</a></li>
+<li><a href="https://chromewebstore.google.com/detail/ijmhacefdoggglkmmeicdimemmoejbfi">Chrome Web Store</a></li></ul></div>
+<div><h4>Guides</h4><ul>
+<li><a href="whatsapp-order-hisaab-udhaar-khata.html">WhatsApp hisaab guide</a></li>
+<li><a href="rescue.html">Order Rescue</a></li>
+<li><a href="https://github.com/itspsr/dukaandost">GitHub repo</a></li>
+<li><a href="https://github.com/itspsr/dukaandost/issues">Report an issue</a></li></ul></div>
+<div><h4>Legal</h4><ul>
+<li><a href="privacy.html">Privacy Policy</a></li><li><a href="terms.html">Terms of Use</a></li>
+<li><a href="refund.html">Refund Policy</a></li>
+<li><a href="mailto:sirpratik8826@gmail.com">sirpratik8826@gmail.com</a></li></ul></div>
+</div>
+<div class="foot-base"><span>© <span id="year">2027</span> Pratik Kumar · Open source (MIT) · Built with AI-assisted development</span>
+<span>DukaanDost is not affiliated with WhatsApp or Meta. WhatsApp is a trademark of Meta Platforms, Inc.</span></div>
+</div></footer>
+<script src="app.js"></script>
 </body>
 </html>
